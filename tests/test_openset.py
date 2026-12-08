@@ -1,8 +1,14 @@
 import numpy as np
 from sklearn.metrics import roc_auc_score
 
-from visionid.openset import (UNKNOWN, auroc_known_vs_unknown, choose_threshold,
-                              open_set_metrics, open_set_predict, threshold_sweep)
+from visionid.openset import (
+    UNKNOWN,
+    auroc_known_vs_unknown,
+    choose_threshold,
+    open_set_metrics,
+    open_set_predict,
+    threshold_sweep,
+)
 
 # Small hand-made case that can be checked on paper:
 # 4 known probes (one is mis-identified by KNN), 3 unknown probes.

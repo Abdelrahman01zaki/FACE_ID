@@ -1,5 +1,6 @@
 import numpy as np
-from visionid.data import closed_set_split, open_set_split, assert_disjoint
+
+from visionid.data import assert_disjoint, closed_set_split, open_set_split
 
 
 def _labels():

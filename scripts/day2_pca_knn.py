@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 import matplotlib
+
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
@@ -21,10 +22,10 @@ from sklearn.decomposition import PCA as SkPCA
 from sklearn.neighbors import KNeighborsClassifier
 
 from visionid import data
-from visionid.data import closed_set_split, assert_disjoint
-from visionid.preprocessing import preprocess_images
+from visionid.data import assert_disjoint, closed_set_split
 from visionid.features import PCA
 from visionid.knn import KNN
+from visionid.preprocessing import preprocess_images
 
 FIG = ROOT / "reports" / "figures"
 RES = ROOT / "reports" / "results"
@@ -82,7 +83,7 @@ face = X["test"][0]
 ks = [5, 20, 50, 100, 200]
 fig, axes = plt.subplots(1, len(ks) + 1, figsize=(12, 2.6))
 axes[0].imshow(face.reshape(64, 64), cmap="gray"); axes[0].set_title("Original")
-for ax, k in zip(axes[1:], ks):
+for ax, k in zip(axes[1:], ks, strict=True):
     pca.set_n_components(k)
     rec = pca.inverse_transform(pca.transform(face[None]))[0]
     ax.imshow(rec.reshape(64, 64), cmap="gray"); ax.set_title(f"k = {k}")

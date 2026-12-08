@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 import matplotlib
+
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
@@ -23,11 +24,11 @@ from sklearn.metrics import precision_recall_fscore_support
 from sklearn.tree import DecisionTreeClassifier
 
 from visionid import data
-from visionid.data import closed_set_split, assert_disjoint
-from visionid.preprocessing import preprocess_images
+from visionid.classifiers import GaussianNB
+from visionid.data import assert_disjoint, closed_set_split
 from visionid.features import PCA
 from visionid.knn import KNN
-from visionid.classifiers import GaussianNB
+from visionid.preprocessing import preprocess_images
 
 FIG = ROOT / "reports" / "figures"
 RES = ROOT / "reports" / "results"
@@ -129,7 +130,7 @@ hdr = f"{'model':<13}{'test acc %':>16}{'train acc %':>16}{'macro P %':>14}{'mac
 print(hdr)
 for name in GRIDS:
     s_ = summary[name]
-    f = lambda m, k=100: f"{s_[m]['mean']*k:6.2f}+/-{s_[m]['std']*k:4.2f}"
+    f = lambda m, k=100, s_=s_: f"{s_[m]['mean']*k:6.2f}+/-{s_[m]['std']*k:4.2f}"
     print(f"{name:<13}{f('test_acc'):>16}{f('train_acc'):>16}{f('precision'):>14}{f('recall'):>14}{f('f1'):>14}"
           f"{s_['fit_ms']['mean']:12.2f}{s_['predict_ms']['mean']:12.2f}")
 print("(PCA fit time, shared by all models, mean: "

@@ -9,9 +9,9 @@ from sklearn.neighbors import KNeighborsClassifier
 
 from visionid import data
 from visionid.data import closed_set_split
-from visionid.preprocessing import preprocess_images
 from visionid.features import PCA
 from visionid.knn import KNN
+from visionid.preprocessing import preprocess_images
 
 images, y = data.load_faces()
 sp = closed_set_split(y)

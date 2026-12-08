@@ -6,12 +6,12 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 import matplotlib
+
 matplotlib.use("Agg")  # save to files, no window needed
 import matplotlib.pyplot as plt
 import numpy as np
 
-from visionid.data import (load_faces, closed_set_split, open_set_split,
-                           assert_disjoint)
+from visionid.data import assert_disjoint, closed_set_split, load_faces, open_set_split
 from visionid.preprocessing import equalize, preprocess_images
 
 FIG = ROOT / "reports" / "figures"

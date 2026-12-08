@@ -15,16 +15,21 @@ import json
 from pathlib import Path
 
 import matplotlib
+
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
-from visionid.data import load_faces, open_set_split, assert_disjoint
-from visionid.preprocessing import preprocess_images
+from visionid.data import assert_disjoint, load_faces, open_set_split
 from visionid.features import PCA
 from visionid.knn import KNN
-from visionid.openset import (auroc_known_vs_unknown, choose_threshold,
-                              open_set_metrics, threshold_sweep)
+from visionid.openset import (
+    auroc_known_vs_unknown,
+    choose_threshold,
+    open_set_metrics,
+    threshold_sweep,
+)
+from visionid.preprocessing import preprocess_images
 
 SEEDS = list(range(10))
 GRID = [10, 20, 30, 40, 60, 80, 100, 120]
@@ -84,7 +89,7 @@ def make_figures(extra, seed):
     # fig 10: distance distributions with the frozen threshold
     fig, ax = plt.subplots(1, 2, figsize=(11, 4), sharey=True)
     for a, (dk, du, title) in zip(ax, [(extra["dk_v"], extra["du_v"], "validation"),
-                                       (extra["dk_t"], extra["du_t"], "test")]):
+                                       (extra["dk_t"], extra["du_t"], "test")], strict=True):
         bins = np.linspace(min(dk.min(), du.min()), max(dk.max(), du.max()), 30)
         a.hist(dk, bins=bins, alpha=0.6, label="known people")
         a.hist(du, bins=bins, alpha=0.6, label="unknown people")

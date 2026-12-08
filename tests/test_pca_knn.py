@@ -1,6 +1,7 @@
 import numpy as np
 from sklearn.decomposition import PCA as SkPCA
 from sklearn.neighbors import KNeighborsClassifier
+
 from visionid.features import PCA
 from visionid.knn import KNN, pairwise_distances
 
