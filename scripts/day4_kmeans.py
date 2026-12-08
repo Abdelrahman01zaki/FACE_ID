@@ -115,8 +115,10 @@ def main():
             a = axes[r_i, j]; a.axis("off")
             if j < len(idx):
                 a.imshow(images[idx[j]], cmap="gray")
-                a.set_title(f"p{y[idx[j]]}", fontsize=7)
-        axes[r_i, 0].set_title(f"cluster {c} (n={sizes[c]})  p{y[idx[0]]}", fontsize=7, loc="left")
+                label = f"p{y[idx[j]]}"
+                if j == 0:
+                    label = f"cluster {c} (n={sizes[c]})\n{label}"
+                a.set_title(label, fontsize=7)
     fig.suptitle("Largest 3 and smallest 3 clusters (title = true person id)")
     fig.tight_layout(); fig.savefig(FIG_DIR / "13_kmeans_clusters.png", dpi=130); plt.close(fig)
 
