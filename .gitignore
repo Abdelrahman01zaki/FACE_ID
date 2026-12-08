@@ -3,8 +3,14 @@ __pycache__/
 *.pyc
 .ipynb_checkpoints/
 data/
-models/*.pkl
+models/
+*.jpeg
+*.bmp
+*.npy
+*.npz
+*.joblib
 *.jpg
 *.png
 !reports/figures/*.png
 .vscode/
+reports/figures/webcam_*
