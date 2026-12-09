@@ -17,19 +17,23 @@ from urllib.parse import urlparse
 import numpy as np
 from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, StrictBool, StrictStr
+from starlette.concurrency import run_in_threadpool
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.responses import JSONResponse, Response
 
 from visionid.features import PCA
-from visionid.live import Box
+from visionid.frames import MAX_FRAME_BYTES, FrameError, decode_frame
+from visionid.live import Box, probe_vector
 from visionid.multi import MultiVerifier
 from visionid.people import (
     CONSENT_VERSION,
+    add_crops,
     create_person,
     delete_person,
     list_people,
     load_all_galleries,
     validate_display_name,
+    validate_person_id,
 )
 
 APP_VERSION = "1.1.0-dev"
@@ -54,6 +58,24 @@ class PersonIn(BaseModel):
     display_name: StrictStr
     consent: StrictBool
     consent_version: StrictStr
+
+
+async def read_frame_body(request: Request) -> bytes:
+    """Raw image/jpeg body of at most MAX_FRAME_BYTES (checked on the header and while streaming)."""
+    content_type = request.headers.get("content-type", "").split(";")[0].strip().lower()
+    if content_type != "image/jpeg":
+        raise HTTPException(415, "send the frame as a raw image/jpeg body")
+    declared = request.headers.get("content-length", "")
+    if declared.isdigit() and int(declared) > MAX_FRAME_BYTES:
+        raise HTTPException(413, "frame is too large")
+    chunks: list[bytes] = []
+    size = 0
+    async for chunk in request.stream():
+        size += len(chunk)
+        if size > MAX_FRAME_BYTES:
+            raise HTTPException(413, "frame is too large")
+        chunks.append(chunk)
+    return b"".join(chunks)
 
 
 def create_app(pca: PCA, detector: Detector, data_dir: Path, deployment: dict[str, Any]) -> FastAPI:
@@ -134,5 +156,91 @@ def create_app(pca: PCA, detector: Detector, data_dir: Path, deployment: dict[st
                 raise HTTPException(404, "no such person")
             reload_galleries()
         return {"deleted": True}
+
+    def crop_count(pid: str) -> int:
+        try:
+            validate_person_id(pid)
+        except ValueError:
+            raise HTTPException(404, "no such person") from None
+        with store_lock:
+            for row in list_people(root):
+                if row["id"] == pid:
+                    return int(row["n_crops"])
+        raise HTTPException(404, "no such person")
+
+    def analyse(data: bytes) -> tuple[np.ndarray, list[Box]]:
+        try:
+            gray = decode_frame(data)
+        except FrameError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        return gray, detector(gray)
+
+    def analyse_for_enroll(data: bytes) -> tuple[list[Box], np.ndarray | None]:
+        gray, faces = analyse(data)
+        if len(faces) != 1:
+            return faces, None
+        return faces, probe_vector(gray, faces[0], engine.margin)
+
+    @app.post("/api/people/{pid}/frames")
+    async def post_enroll_frame(pid: str, request: Request) -> dict[str, Any]:
+        have = crop_count(pid)
+        if have >= ENROLL_TARGET:
+            raise HTTPException(409, f"gallery is complete ({have} crops); delete the person to enrol again")
+        data = await read_frame_body(request)
+        faces, vector = await run_in_threadpool(analyse_for_enroll, data)
+        out: dict[str, Any] = {
+            "accepted": False,
+            "reason": None,
+            "n_faces": len(faces),
+            "box": list(faces[0]) if len(faces) == 1 else None,
+            "n_crops": have,
+            "target": ENROLL_TARGET,
+            "complete": False,
+        }
+        if vector is None:
+            out["reason"] = "no_face" if not faces else "several_faces"
+            return out
+        with store_lock:
+            current = crop_count(pid)
+            if current >= ENROLL_TARGET:
+                out.update(reason="complete", n_crops=current, complete=True)
+                return out
+            try:
+                total = add_crops(root, pid, vector[None, :])
+            except ValueError as exc:
+                raise HTTPException(422, str(exc)) from exc
+            reload_galleries()
+        out.update(accepted=True, n_crops=total, complete=total >= ENROLL_TARGET)
+        return out
+
+    @app.post("/api/live")
+    async def post_live(request: Request) -> dict[str, Any]:
+        data = await read_frame_body(request)
+        gray, faces = await run_in_threadpool(analyse, data)
+        result = await run_in_threadpool(engine.step, gray, faces)
+        with store_lock:
+            names = {row["id"]: row["display_name"] for row in list_people(root)}
+        pid = result.person_id
+        name = names.get(pid) if pid is not None else None
+        if result.box is None:
+            state = "no_face"
+        elif result.n_people == 0:
+            state = "no_people"
+        elif result.accepted and name is not None:
+            state = "match"
+        else:
+            state, pid, name = "unknown", None, None
+        return {
+            "state": state,
+            "n_faces": result.n_faces,
+            "box": list(result.box) if result.box is not None else None,
+            "others": [list(o) for o in result.others],
+            "frame": {"width": int(gray.shape[1]), "height": int(gray.shape[0])},
+            "n_people": result.n_people,
+            "person_id": pid,
+            "name": name,
+            "distance": result.best_smoothed,
+            "threshold": engine.threshold,
+        }
 
     return app
