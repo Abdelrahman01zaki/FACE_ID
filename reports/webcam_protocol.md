@@ -97,3 +97,30 @@ not measured), GUESS (a number picked without evidence).
 - Observation on s2 made by eye on a contact sheet before `select`: the lighting change relative to s1
   is mild (more even light, narrower pose range). No protocol change. It is reported as a limitation:
   a threshold calibrated on a mild session may be too tight for s3.
+
+## Amendment 2 (2026-12-09, after `select`, before s3 is captured and before `test`)
+
+- Outcome of `select` (measured): every one of the 16 AUROC grid values prints as 1.000, for both
+  mahcosine and euclidean. Candidate A and n_components=10 were therefore chosen by the tie rule alone
+  (smaller n, then A), not by evidence. mahcosine threshold 0.2916, euclidean threshold 2.9071,
+  FRR = FAR = 0 on s2. s2 cannot tell the measures or n_components apart. Reported as a limitation.
+- Possible cause (GUESS, untested): ORL impostors differ from webcam crops in camera, lighting and framing,
+  so the separation may come from the domain and not from identity. It can only be probed with impostors
+  from the same camera (see the volunteer clause below).
+- Inference from reading `choose_threshold` (not yet verified on data): with perfect separation the
+  threshold equals the largest genuine distance on s2, so it has no safety margin. Not changed.
+  Expect a possible false-reject rate on s3.
+- `test` is unchanged: s3 genuine crops, ORL `unknown_test` impostors, the frozen candidate, n_components
+  and threshold. These frozen results are the reported result. Only FRR and the genuine distance
+  distribution are informative there, since the impostors are the same ORL faces domain.
+- Deployment calibration (declared before `test` runs): after the `test` result is committed, the live demo
+  threshold may be recalibrated with `choose_threshold(rule="eer")` on s2 + s3 genuine distances against ORL
+  `unknown_val` + `unknown_test` impostors, same candidate and n_components. It is a deployment parameter.
+  No accuracy is claimed for it, and the report states that s3 was used for it. It is written by a committed
+  script to reports/results/webcam_deployment.json.
+- Volunteers (optional, only with explicit consent, local data only): sessions of other people (ids p02, p03)
+  may be used only as additional impostors AFTER `test`, with the frozen threshold, never for selection.
+  Only distances and rates are committed.
+- s3 must be shot under lighting clearly different from s1 and s2 but still a normal use case (Haar must
+  still detect the face). The lighting is described here by eye right after shooting, and that description
+  is not used in any selection.
