@@ -35,6 +35,7 @@ from visionid.people import (
     validate_display_name,
     validate_person_id,
 )
+from visionid.webui import install_pages, install_security_headers
 
 APP_VERSION = "1.1.0-dev"
 ENROLL_TARGET = 40
@@ -78,7 +79,13 @@ async def read_frame_body(request: Request) -> bytes:
     return b"".join(chunks)
 
 
-def create_app(pca: PCA, detector: Detector, data_dir: Path, deployment: dict[str, Any]) -> FastAPI:
+def create_app(
+    pca: PCA,
+    detector: Detector,
+    data_dir: Path,
+    deployment: dict[str, Any],
+    static_dir: Path | None = None,
+) -> FastAPI:
     """`deployment` needs measure, n_components and threshold (see webcam_deployment.json)."""
     root = Path(data_dir)
     engine = MultiVerifier(
@@ -112,6 +119,9 @@ def create_app(pca: PCA, detector: Detector, data_dir: Path, deployment: dict[st
         return await call_next(request)
 
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=ALLOWED_HOSTS)
+    install_security_headers(app)
+    if static_dir is not None:
+        install_pages(app, Path(static_dir))
 
     @app.get("/api/status")
     def status() -> dict[str, Any]:
