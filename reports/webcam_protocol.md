@@ -81,3 +81,19 @@ not measured), GUESS (a number picked without evidence).
 
 - Distance-from-face-space filter for Haar false positives; OSNN distance ratio.
 - Two volunteers, with consent and local data only, added later as new sessions under an amendment.
+
+## Amendment 1 (2026-12-09, before any distance, threshold or accuracy was computed on s2 or s3)
+
+- Clarification of section 6: "within 0.005" is read as follows. Every choice whose AUROC is less than
+  0.005 below the best AUROC (strict) is tied. Among the tied choices take the smaller n_components,
+  then A before B. Implemented in `pick_config` (src/visionid/verify.py) and covered by tests.
+- The euclidean baseline goes through the same selection on s2 and gets its own candidate,
+  n_components and threshold. It is reported as a baseline, not used to choose the measure.
+- Code: src/visionid/verify.py and scripts/webcam_eval.py. `select` writes
+  reports/results/webcam_selection.json and refuses to run twice. `test` writes
+  reports/results/webcam_test.json and refuses to run twice.
+- Order of work: commit and push this file with the code, run `select` once, commit and push its json,
+  then shoot s3 (clearly different lighting, ideally another day), then run `test` once.
+- Observation on s2 made by eye on a contact sheet before `select`: the lighting change relative to s1
+  is mild (more even light, narrower pose range). No protocol change. It is reported as a limitation:
+  a threshold calibrated on a mild session may be too tight for s3.
