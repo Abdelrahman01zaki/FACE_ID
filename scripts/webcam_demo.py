@@ -7,6 +7,7 @@ ORL known-train images (candidate A) and the gallery is the s1 crops, as in webc
 No accuracy is claimed for this demo.
 """
 
+import argparse
 import sys
 import time
 from pathlib import Path
@@ -41,7 +42,7 @@ def build_verifier():
                         cfg["pid"], margin=ev.MARGIN, window=SMOOTH_WINDOW)
 
 
-def draw(frame, r, thr, fps):
+def draw(frame, r, thr, fps, shown):
     for x, y, w, h in r.others:
         cv2.rectangle(frame, (x, y), (x + w, y + h), GRAY, 1)
         cv2.putText(frame, "not evaluated", (x, y - 6), cv2.FONT_HERSHEY_SIMPLEX, 0.45, GRAY, 1)
@@ -49,7 +50,7 @@ def draw(frame, r, thr, fps):
         x, y, w, h = r.box
         color = GREEN if r.accepted else RED
         cv2.rectangle(frame, (x, y), (x + w, y + h), color, 2)
-        cv2.putText(frame, r.label, (x, y - 10), cv2.FONT_HERSHEY_SIMPLEX, 0.9, color, 2)
+        cv2.putText(frame, shown if r.accepted else r.label, (x, y - 10), cv2.FONT_HERSHEY_SIMPLEX, 0.9, color, 2)
         info = f"d={r.distance:.3f}  median={r.smoothed:.3f}  thr={thr:.3f}"
     else:
         info = f"No face  thr={thr:.3f}"
@@ -58,7 +59,12 @@ def draw(frame, r, thr, fps):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--name", default=None,
+                        help="name shown on screen instead of the pseudonym (never saved)")
+    args = parser.parse_args()
     verifier = build_verifier()
+    shown = args.name or verifier.pid
     cascade = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml")
     if cascade.empty():
         raise SystemExit("could not load Haar cascade")
@@ -84,10 +90,12 @@ def main():
             now = time.perf_counter()
             fps = 0.9 * fps + 0.1 * (1.0 / max(now - t_prev, 1e-6)) if frames > 1 else 0.0
             t_prev = now
-            draw(frame, r, verifier.threshold, fps)
+            draw(frame, r, verifier.threshold, fps, shown)
             cv2.imshow(WINDOW, frame)
             if cv2.waitKey(1) & 0xFF == ord("q"):
                 break
+    except KeyboardInterrupt:
+        print("stopped with Ctrl+C")
     finally:
         cap.release()
         cv2.destroyAllWindows()
