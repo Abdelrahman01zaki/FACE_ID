@@ -17,6 +17,7 @@ import cv2
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 from visionid.live import LiveVerifier, load_deployment  # noqa: E402
+from visionid.preflight import check_demo_ready  # noqa: E402
 from visionid.verify import fit_pca  # noqa: E402
 
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -63,6 +64,9 @@ def main():
     parser.add_argument("--name", default=None,
                         help="name shown on screen instead of the pseudonym (never saved)")
     args = parser.parse_args()
+    problems = check_demo_ready(ROOT)
+    if problems:
+        raise SystemExit("demo is not ready:\n  " + "\n  ".join(problems))
     verifier = build_verifier()
     shown = args.name or verifier.pid
     cascade = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml")
