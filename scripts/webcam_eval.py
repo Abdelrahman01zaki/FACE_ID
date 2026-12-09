@@ -19,17 +19,16 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from visionid.data import load_faces, open_set_split  # noqa: E402
 from visionid.enroll_utils import crop_box_with_margin, validate_id, validate_session  # noqa: E402
-from visionid.preprocessing import preprocess_face_bgr, preprocess_images  # noqa: E402
+from visionid.orl import CROP_MARGIN, SPLIT_SEED, load_orl  # noqa: E402
+from visionid.preprocessing import preprocess_face_bgr  # noqa: E402
 from visionid.verify import evaluate, select_config  # noqa: E402
 
 WEBCAM_ROOT = ROOT / "data" / "webcam"
 RES_DIR = ROOT / "reports" / "results"
 SELECTION = RES_DIR / "webcam_selection.json"
 TEST_RESULT = RES_DIR / "webcam_test.json"
-MARGIN = 0.10
-SPLIT_SEED = 0
+MARGIN = CROP_MARGIN
 PRIMARY = "mahcosine"
 MEASURES = (PRIMARY, "euclidean")
 
@@ -59,14 +58,6 @@ def load_session(pid, session):
         x0, y0, x1, y1 = crop_box_with_margin(crop.shape, box, MARGIN)
         feats.append(preprocess_face_bgr(crop[y0:y1, x0:x1]))
     return np.stack(feats)
-
-
-def load_orl():
-    """ORL known-train (PCA fit), unknown_val and unknown_test people (impostors), seed 0 split."""
-    images, y = load_faces()
-    X = preprocess_images(images)
-    s = open_set_split(y, seed=SPLIT_SEED)
-    return X[s["train"]], X[s["unknown_val"]], X[s["unknown_test"]]
 
 
 def cmd_select(pid):
