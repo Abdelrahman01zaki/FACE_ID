@@ -173,6 +173,21 @@ yourself as `p01`, session `s1`, and start the demo:
 ```
 python scripts/camera_check.py
 python scripts/enroll.py --id p01 --session s1 --n 40 --every 5
+```
+
+Then start the demo with the launcher. It runs the project's own `venv` Python directly, so the
+virtual environment does not have to be activated. From Git Bash:
+
+```
+bash run_demo.sh "Your name"
+```
+
+On Windows, double-click `run_demo.bat` or run `run_demo.bat "Your name"`. Without a name the
+screen shows the pseudonym `p01`. Before opening the camera the launcher checks that the
+deployment file and the gallery exist and prints what is missing. The long form, which needs the
+virtual environment to be active, is:
+
+```
 python scripts/webcam_demo.py --name "Your name"
 ```
 
