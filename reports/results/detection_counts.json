@@ -1,0 +1,29 @@
+{
+  "source": "copied by hand from console output on 2026-12-09; NOT recomputable (the counters were printed, never stored)",
+  "detector": "OpenCV Haar haarcascade_frontalface_default, scaleFactor 1.1, minNeighbors 5, minSize 80x80; camera index 0, MSMF",
+  "counting_unit": "frames (not people, not crops)",
+  "camera_check": {
+    "frames": 60,
+    "face_found": 60,
+    "note": "one sitting position only"
+  },
+  "enroll": {
+    "s1": {"frames_seen": 216, "zero_face": 16, "multi_face": 2, "crops_saved": 40},
+    "s2": {"frames_seen": 196, "zero_face": 0, "multi_face": 0, "crops_saved": 40},
+    "s3": {"frames_seen": 206, "zero_face": 0, "multi_face": 11, "crops_saved": 40}
+  },
+  "enroll_note": "enroll.py kept faces[0] (not the largest box); every saved crop was checked by eye (protocol Amendment 3)",
+  "demo_run": {
+    "date": "2026-12-09",
+    "command": "python scripts/webcam_demo.py --name <display name>",
+    "frames": 793,
+    "with_face": 632,
+    "multi_face": 16,
+    "accepted": 443,
+    "elapsed_s": 31.3,
+    "mean_fps": 25.3,
+    "smoothing_window": 5,
+    "threshold": 0.3176,
+    "note": "ONE run with deliberate left/right head turns; 'accepted' is not an accuracy. Observed by eye: the label switched to Unknown when the head turned; frontal faces were labelled as the enrolled person"
+  }
+}
