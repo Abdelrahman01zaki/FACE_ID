@@ -153,6 +153,7 @@ python scripts/day3_compare.py
 python scripts/day4_openset.py
 python scripts/day4_kmeans.py
 python scripts/day5_metrics.py
+python scripts/day5_val_selection.py
 python scripts/make_summary.py
 ```
 
