@@ -13,7 +13,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 SENSITIVE = re.compile(
-    r"\.(jpe?g|png|bmp|gif|tiff?|webp|npy|npz|joblib|pkl|pickle|h5|onnx)$", re.IGNORECASE
+    r"\.(jpe?g|png|bmp|gif|tiff?|webp|npy|npz|joblib|pkl|pickle|h5|onnx|ipynb)$", re.IGNORECASE
 )
 ALLOWED = re.compile(r"^reports/figures/\d{2}_[^/]+\.png$")
 FORBIDDEN_DIRS = ("data/", "models/")

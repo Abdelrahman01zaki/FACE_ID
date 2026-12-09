@@ -235,6 +235,9 @@ each session once and do not look at s3 before the `test` step.
   five unknown people each.
 - Five distance measures were compared on ORL test data, so the chosen one is optimistically
   selected. The ten seeds reuse the same 400 images, so the splits are not independent.
+  A check that applies the same rule to validation AUROC only (test never read) also chose
+  the same measure. It is labelled post-hoc, because the test result was already known when
+  it was written (section 4.1 of `reports/results_summary.md`).
 - Eigenfaces are not pose-invariant. In the live demo, frontal views were recognised and head
   turns were shown as Unknown. We did not raise the threshold to hide this, because that would
   be a post-hoc change.
@@ -249,8 +252,16 @@ each session once and do not look at s3 before the `test` step.
 
 Face photos never leave your machine. Webcam images are stored in `data/` (git-ignored), webcam
 figures are git-ignored, and trained models are not committed. The repository uses the
-pseudonym `p01` and contains derived numbers only. Do not commit photos of yourself or of
-other people.
+pseudonym `p01` and contains derived numbers only: no names are stored. Do not commit photos
+of yourself or of other people.
+
+A test (`tests/test_privacy.py`) fails if git tracks any image, array, model file, notebook
+or file under `data/` or `models/`. The only images allowed are the numbered figures
+`reports/figures/NN_*.png`, which show ORL faces or plots, never webcam faces.
+
+Biometric data is sensitive personal data under many laws, including Egypt's Law 151 of
+2020. This is a student project, not legal advice: use only your own face, or adults who
+gave explicit written consent, and delete the folders under `data/` when you are done.
 
 ## Data credit and citation
 
