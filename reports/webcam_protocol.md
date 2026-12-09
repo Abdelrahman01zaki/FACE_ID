@@ -124,3 +124,23 @@ not measured), GUESS (a number picked without evidence).
 - s3 must be shot under lighting clearly different from s1 and s2 but still a normal use case (Haar must
   still detect the face). The lighting is described here by eye right after shooting, and that description
   is not used in any selection.
+
+## Amendment 3 (2026-12-09, s3 captured, before `test` is run)
+
+- s3 capture (measured, from the enroll output): 40/40 crops, frames_seen=206, zero_face=0,
+  multi_face=11 (5.3%; s1 had 2 of 216, s2 had 0 of 196). Crop width min/median/max 246/310/371
+  (Haar box 164/206/247), crop mean min/median/max 117/145/154.
+- Integrity check by eye on the contact sheet (scripts/contact_sheet.py, output git-ignored), done before
+  any distance was computed on s3: all 40 crops show the same single subject with the whole face inside
+  the crop; no second face and no background-only crop. No crop is excluded. Rule: a crop may only be
+  excluded for a capture failure seen by eye (not the subject, face cut off, no face), never because of
+  a distance or an error rate. s3 is not re-shot.
+- Deviation: the description of what changed in the lighting, required by Amendment 2, was not recorded
+  at capture time. What is known: the crop mean range is wider than in s1 and s2, background brightness
+  changes inside the session (reading of the contact sheet, by eye), and the head pose is mostly frontal.
+  So s3 is NOT verified to be a clearly different lighting condition; it may be only a moderate change.
+  Reported as a limitation, and a low FRR on s3 must not be read as robustness to lighting.
+- Haar: multi_face rose to 5.3% on s3; the cause is unknown (GUESS: background or reflections).
+  scripts/enroll.py keeps faces[0], not the largest box; all saved crops were checked by eye. The live demo
+  must use the largest box and handle several faces explicitly (DESIGN).
+- `test` is unchanged and is run once after this amendment is committed and pushed.
