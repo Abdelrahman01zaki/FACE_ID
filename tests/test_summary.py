@@ -38,6 +38,12 @@ def make_results() -> dict:
                                     "purity": [0.12, 0.2175], "ari": [0.049, 0.141]}},
         "day5_metrics": {"summary": {"euclidean": {**openset}, "mahcosine": {**openset}},
                          "adopt": {"mahcosine": True, "cosine": False}},
+        "day5_val_selection": {
+            "euclidean": {"mean": 0.9045, "std": 0.0289, "wins_ties_losses_vs_euclidean": [0, 10, 0],
+                          "chosen_by_rule_on_validation": False},
+            "mahcosine": {"mean": 0.9431, "std": 0.0234, "wins_ties_losses_vs_euclidean": [9, 0, 1],
+                          "chosen_by_rule_on_validation": True},
+            "_chosen_on_validation": "mahcosine"},
         "webcam_selection": {"pid": "p01", "primary": "mahcosine",
                              "configs": {"mahcosine": cfg, "euclidean": copy.deepcopy(cfg)}},
         "webcam_test": {"results": {
@@ -89,7 +95,8 @@ def test_wilson_known_values():
 def test_build_summary_contains_the_numbers():
     text = build_summary(make_results())
     for needle in ["## 1.", "## 6.", "87.6 ± 1.5", "0.906 ± 0.031", "7.5 % (3/40)",
-                   "Wilson 95 %", "0.3176", "NOT an accuracy", "stand-in run note", "adopted"]:
+                   "Wilson 95 %", "0.3176", "NOT an accuracy", "stand-in run note", "adopted",
+                   "ORL validation, post-hoc", "0.9431 ± 0.0234", "9/0/1"]:
         assert needle in text, needle
 
 

@@ -52,6 +52,18 @@ Label: **[ORL test]**. Source: `day4_openset.json`. 30 known people, 10 unknown 
 
 Label: **[ORL test]**. Source: `day5_metrics.json`, 10 seeds. Five measures were compared on the same ORL test data, so the numbers of the winner are optimistic (multiple comparisons). The seeds reuse the same 400 images.
 
+### 4.1 Post-hoc check: the same rule on validation only
+
+| Measure | Validation AUROC | Wins/ties/losses vs euclidean | Rule |
+|---|---|---|---|
+| euclidean | 0.9045 ± 0.0289 | 0/10/0 | - |
+| manhattan | 0.9012 ± 0.0252 | 4/0/6 | - |
+| cosine | 0.8876 ± 0.0422 | 3/0/7 | - |
+| mahalanobis | 0.8985 ± 0.0235 | 4/0/6 | - |
+| mahcosine | 0.9431 ± 0.0234 | 9/0/1 | chosen |
+
+Label: **[ORL validation, post-hoc]**. Source: `day5_val_selection.json`. The rule (higher mean AUROC and at least 8/10 seed wins) was first applied on the test data, which makes that choice optimistic. This check repeats it on validation AUROC only and never reads test. It is post-hoc because the test result was already known. Small gaps between single measures are probably noise.
+
 ## 5. K-Means on faces (Day 4)
 
 k = 40 clusters, 10 seeds, n_init = 10. Columns: PCA size, purity and ARI of our implementation and of scikit-learn, and the ARI between the two clusterings.

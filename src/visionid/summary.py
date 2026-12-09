@@ -15,6 +15,7 @@ REQUIRED = (
     "day4_openset",
     "day4_kmeans",
     "day5_metrics",
+    "day5_val_selection",
     "webcam_selection",
     "webcam_test",
     "webcam_deployment",
@@ -152,6 +153,31 @@ def _measures(r: Results) -> str:
         + "\n\nLabel: **[ORL test]**. Source: `day5_metrics.json`, 10 seeds. Five measures were "
         "compared on the same ORL test data, so the numbers of the winner are optimistic "
         "(multiple comparisons). The seeds reuse the same 400 images."
+        + _val_selection(r)
+    )
+
+
+def _val_selection(r: Results) -> str:
+    d = r["day5_val_selection"]
+    rows = []
+    for name, m in d.items():
+        if name.startswith("_"):
+            continue
+        w, t, lo = m["wins_ties_losses_vs_euclidean"]
+        rows.append([
+            name,
+            pm_raw({"mean": m["mean"], "std": m["std"]}, 4),
+            f"{w}/{t}/{lo}",
+            "chosen" if m["chosen_by_rule_on_validation"] else "-",
+        ])
+    return (
+        "\n\n### 4.1 Post-hoc check: the same rule on validation only\n\n"
+        + md_table(["Measure", "Validation AUROC", "Wins/ties/losses vs euclidean", "Rule"], rows)
+        + "\n\nLabel: **[ORL validation, post-hoc]**. Source: `day5_val_selection.json`. "
+        "The rule (higher mean AUROC and at least 8/10 seed wins) was first applied on the test "
+        "data, which makes that choice optimistic. This check repeats it on validation AUROC only "
+        "and never reads test. It is post-hoc because the test result was already known. "
+        "Small gaps between single measures are probably noise."
     )
 
 
