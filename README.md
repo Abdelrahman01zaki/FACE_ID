@@ -183,8 +183,9 @@ bash run_demo.sh "Your name"
 ```
 
 On Windows, double-click `run_demo.bat` or run `run_demo.bat "Your name"`. Without a name the
-screen shows the pseudonym `p01`. Before opening the camera the launcher checks that the
-deployment file and the gallery exist and prints what is missing. The long form, which needs the
+screen shows the pseudonym `p01`. Before opening the camera, the launcher checks that `venv` exists
+and the demo checks that the deployment file and the gallery exist;
+each prints what is missing. The long form, which needs the
 virtual environment to be active, is:
 
 ```
