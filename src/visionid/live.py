@@ -36,6 +36,15 @@ def largest_box(faces: Sequence[Sequence[int]] | np.ndarray) -> Box | None:
     return x, y, w, h
 
 
+def probe_vector(gray: np.ndarray, box: Box, margin: float) -> np.ndarray:
+    """One face (box in a grayscale frame) -> (4096,) vector: crop with margin, preprocess.
+
+    Shared by the webcam demo and the web app so both score exactly the same pixels.
+    """
+    x0, y0, x1, y1 = crop_box_with_margin(gray.shape, box, margin)
+    return preprocess_face_bgr(gray[y0:y1, x0:x1])
+
+
 class MedianSmoother:
     """Median of the last `window` distances."""
 
@@ -98,8 +107,7 @@ class LiveVerifier:
 
     def score(self, gray: np.ndarray, box: Box) -> float:
         """Distance of one face (box in a grayscale frame) to the nearest gallery crop."""
-        x0, y0, x1, y1 = crop_box_with_margin(gray.shape, box, self.margin)
-        probe = preprocess_face_bgr(gray[y0:y1, x0:x1])
+        probe = probe_vector(gray, box, self.margin)
         d = nn_scores(self.pca, self.n_components, self.gallery, probe[None, :], self.measure)
         return float(d[0])
 
