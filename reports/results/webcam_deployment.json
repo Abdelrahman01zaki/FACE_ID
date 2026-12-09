@@ -1,0 +1,36 @@
+{
+  "measure": "mahcosine",
+  "candidate": "A",
+  "n_components": 10,
+  "threshold": 0.31759233407452064,
+  "calib_FRR": 0.0,
+  "calib_FAR": 0.0,
+  "margin_to_nearest_impostor": 0.5364953562031771,
+  "n_genuine": 80,
+  "n_impostor": 100,
+  "genuine_distance": {
+    "min": 0.0869863005087292,
+    "median": 0.18282454053345037,
+    "max": 0.31759233407452064
+  },
+  "impostor_distance": {
+    "min": 0.8540876902776978,
+    "median": 1.2842730562489457,
+    "max": 1.78155856791072
+  },
+  "pid": "p01",
+  "split_seed": 0,
+  "crop_margin": 0.1,
+  "genuine_sessions": [
+    "s2",
+    "s3"
+  ],
+  "n_s2": 40,
+  "n_s3": 40,
+  "impostor_sets": [
+    "ORL unknown_val",
+    "ORL unknown_test"
+  ],
+  "selection_threshold": 0.29160586125650884,
+  "note": "deployment parameter only (Amendments 2 and 4); s3 used; no accuracy claimed"
+}

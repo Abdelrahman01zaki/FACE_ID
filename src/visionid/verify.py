@@ -122,3 +122,37 @@ def evaluate(
         "genuine_distance": _summary(dg),
         "impostor_distance": _summary(di),
     }
+
+
+def calibrate_deployment(
+    config: dict[str, Any],
+    orl_train: np.ndarray,
+    gallery: np.ndarray,
+    genuine: np.ndarray,
+    impostors: np.ndarray,
+) -> dict[str, Any]:
+    """Deployment threshold (protocol Amendments 2 and 4): EER rule on the given genuine and
+    impostor probes, with the frozen candidate, n_components and measure. No margin is added.
+
+    The FRR/FAR returned are measured on the SAME data used to set the threshold, so they are
+    not an accuracy estimate.
+    """
+    pca = fit_pca(config["candidate"], orl_train, gallery)
+    dg = nn_scores(pca, config["n_components"], gallery, genuine, config["measure"])
+    di = nn_scores(pca, config["n_components"], gallery, impostors, config["measure"])
+    ones = np.ones(len(dg), dtype=int)
+    threshold, _ = choose_threshold(ones, ones, dg, di, rule="eer")
+    m = open_set_metrics(ones, ones, dg, di, threshold)
+    return {
+        "measure": config["measure"],
+        "candidate": config["candidate"],
+        "n_components": int(config["n_components"]),
+        "threshold": float(threshold),
+        "calib_FRR": float(m["FRR"]),
+        "calib_FAR": float(m["FAR"]),
+        "margin_to_nearest_impostor": float(np.min(di) - threshold),
+        "n_genuine": int(len(dg)),
+        "n_impostor": int(len(di)),
+        "genuine_distance": _summary(dg),
+        "impostor_distance": _summary(di),
+    }
