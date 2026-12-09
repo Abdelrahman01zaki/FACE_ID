@@ -1,0 +1,47 @@
+{
+  "pid": "p01",
+  "results": {
+    "mahcosine": {
+      "measure": "mahcosine",
+      "candidate": "A",
+      "n_components": 10,
+      "threshold": 0.29160586125650884,
+      "FRR": 0.075,
+      "FAR": 0.0,
+      "AUROC": 1.0,
+      "n_genuine": 40,
+      "n_impostor": 50,
+      "genuine_distance": {
+        "min": 0.0869863005087292,
+        "median": 0.13397124347162223,
+        "max": 0.31759233407452064
+      },
+      "impostor_distance": {
+        "min": 0.8769105074226896,
+        "median": 1.3585139594837445,
+        "max": 1.78155856791072
+      }
+    },
+    "euclidean": {
+      "measure": "euclidean",
+      "candidate": "A",
+      "n_components": 10,
+      "threshold": 2.907051541335926,
+      "FRR": 0.075,
+      "FAR": 0.0,
+      "AUROC": 1.0,
+      "n_genuine": 40,
+      "n_impostor": 50,
+      "genuine_distance": {
+        "min": 1.4151024228870301,
+        "median": 1.7569369667206463,
+        "max": 3.9427938460071776
+      },
+      "impostor_distance": {
+        "min": 9.301961248041223,
+        "median": 14.721029435981762,
+        "max": 19.653420435025417
+      }
+    }
+  }
+}
