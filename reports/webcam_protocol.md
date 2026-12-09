@@ -144,3 +144,19 @@ not measured), GUESS (a number picked without evidence).
   scripts/enroll.py keeps faces[0], not the largest box; all saved crops were checked by eye. The live demo
   must use the largest box and handle several faces explicitly (DESIGN).
 - `test` is unchanged and is run once after this amendment is committed and pushed.
+
+## Amendment 4 (2026-12-09, after `test` was committed at 4481c57, before any deployment distance is computed)
+
+- Decision: the live-demo threshold follows the Amendment 2 deployment rule exactly:
+  `choose_threshold(rule="eer")` on s2 + s3 genuine distances against ORL `unknown_val` + `unknown_test`
+  impostors, mahcosine, candidate A, n_components=10 (the frozen selection). No safety margin is added.
+- Reason (DESIGN): the s3 distances are already known (genuine max 0.318, ORL impostor min 0.877), so any
+  margin chosen now would be tuned on data we have seen. Without impostors from the same camera there is no
+  evidence for where a threshold should sit inside that gap.
+- Expected value (INFERENCE from `choose_threshold`, to be checked by the script): with perfect separation the
+  threshold equals the largest genuine distance over s2 + s3, about 0.318, i.e. zero margin.
+- Consequence (limitation): on another day or in other light the demo may reject p01; that false-reject rate is
+  not measured. The demo shows the live distance next to the threshold. No accuracy is claimed for this
+  threshold, and the report states that s3 was used to set it.
+- Euclidean is not calibrated for deployment; the demo uses mahcosine only.
+- A properly calibrated threshold needs same-camera impostors (volunteer clause, P1), under a new amendment.
