@@ -108,8 +108,10 @@ All result tables, with their caveats, are in
 
 ```
 src/visionid/   the tested code: data, preprocessing, features (PCA), knn, classifiers,
-                kmeans, openset, evaluation, metrics, verify, live, enroll_utils, summary
-scripts/        thin scripts that run the experiments and the live demo
+                kmeans, openset, evaluation, metrics, verify, live, enroll_utils, summary;
+                for the local web app: app, webui, static/ (HTML, CSS, JS), people, multi,
+                frames, haar, orl
+scripts/        thin scripts that run the experiments, the live demo and the web app
 tests/          pytest suite
 reports/        figures, results/*.json, results_summary.md, webcam_protocol.md
 data/, models/  local only, git-ignored (webcam crops and trained models never leave the machine)
@@ -127,8 +129,9 @@ source venv/Scripts/activate
 pip install -r requirements-dev.txt
 ```
 
-`requirements.txt` holds the runtime dependencies only; `requirements-dev.txt` adds pytest,
-ruff and mypy. OpenCV is pinned to 4.11.0.86 on purpose: OpenCV 5.x has no
+`requirements.txt` holds the runtime dependencies only. `requirements-app.txt` adds FastAPI and
+uvicorn for the local web app. `requirements-dev.txt` includes both and adds pytest, ruff, mypy
+and httpx2 (the test client of the web app). OpenCV is pinned to 4.11.0.86 on purpose: OpenCV 5.x has no
 `cv2.CascadeClassifier`, which the face detector needs.
 
 ## Run the checks
@@ -222,6 +225,42 @@ python scripts/webcam_demo.py --name "Your name"
 Session s1 is the gallery, s2 is used to choose the settings, and s3 is the held-out test. Use
 each session once and do not look at s3 before the `test` step.
 
+## Local web app (v1.1)
+
+A small web app for the same recogniser: enrol several people, list and delete them, and see the
+name (or Unknown) on a live page. It runs only on your computer: the server listens on
+127.0.0.1 and the pages load nothing from the internet. It was added after the v1.0
+evaluation, so the Results section does not describe it.
+
+```
+pip install -r requirements-app.txt      # requirements-dev.txt includes it
+python scripts/run_app.py                # then open the address it prints
+```
+
+The first start loads the ORL faces through scikit-learn (a download the first time, like the
+experiments) and fits the PCA on them. The PCA is fixed and never retrained on enrolled people.
+
+- Enroll: a consent tick box, a display name, then 40 face crops from the browser camera. A frame
+  counts only if the detector finds exactly one face.
+- People: the list of enrolled people, with a Delete button that removes everything stored about
+  that person.
+- Live: the name or Unknown, the distance and the threshold. Per frame: largest Haar box, crop with
+  margin 0.10, 64x64 grayscale with histogram equalisation, PCA, mahcosine distance to the nearest
+  stored crop of each person, median of the last 5 frames per person, and the closest person is
+  accepted if the distance is at most 0.3176.
+
+What is not known (see Amendment 5 in `reports/webcam_protocol.md`): the threshold comes from the
+one-person calibration, so no accuracy is claimed for several people. Frames reach the server as
+JPEG from the browser and the camera resolution may differ from the demo; the effect on the
+distances was not measured. There is no liveness check. It was tried by hand on one machine with
+the author's own face only.
+
+Safety design, checked by unit tests on synthetic images (no camera, no ORL download, no real
+faces) and not a security audit: localhost only, a Host allowlist, writes from another origin are
+refused, frames are raw JPEG bodies with a size limit and a header check before decoding, a strict
+Content-Security-Policy, and the page writes names as text only. Enrolled data lives in
+`data/people/` (git-ignored).
+
 ## Limitations
 
 - This is not a security system. It is a 2D, appearance-based recogniser: a printed photo can
@@ -248,13 +287,24 @@ each session once and do not look at s3 before the `test` step.
 - Type checking with mypy covers `src/` only; the scripts are checked with ruff.
 - The Haar detection counts in `reports/results/detection_counts.json` were copied by hand
   from console output and cannot be recomputed.
+- The v1.1 web app was not evaluated with several people. Its threshold comes from the one-person
+  calibration, and no accuracy is claimed for several people.
+- In the web app the frames reach the server as JPEG from the browser, and the camera resolution may
+  differ from the demo. The effect on the distances was not measured.
+- The web app was tried by hand on one machine with the author's own face. It has had no security
+  review or penetration test beyond its unit tests.
 
 ## Privacy
 
 Face photos never leave your machine. Webcam images are stored in `data/` (git-ignored), webcam
 figures are git-ignored, and trained models are not committed. The repository uses the
-pseudonym `p01` and contains derived numbers only: no names are stored. Do not commit photos
-of yourself or of other people.
+pseudonym `p01` and contains derived numbers only: the repository stores no names. Do not commit
+photos of yourself or of other people.
+
+The v1.1 web app does store a display name, a consent record and your face data (64x64 grayscale
+pixel vectors) on your computer, in `data/people/` (git-ignored). Delete removes the whole folder of
+one person, and the app refuses to enrol anyone without the consent tick box. That tick box is a
+record for this project, not a legal consent form.
 
 A test (`tests/test_privacy.py`) fails if git tracks any image, array, model file, notebook
 or file under `data/` or `models/`. The only images allowed are the numbered figures
