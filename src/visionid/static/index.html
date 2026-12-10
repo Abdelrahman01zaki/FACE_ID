@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VisionID (local)</title>
+<link rel="stylesheet" href="/static/style.css">
+<script src="/static/app.js" defer></script>
+</head>
+<body>
+<header class="top">
+  <h1>VisionID <span class="tag">local</span></h1>
+  <nav aria-label="Pages">
+    <a href="#live" data-view="live">Live</a>
+    <a href="#enroll" data-view="enroll">Enroll</a>
+    <a href="#people" data-view="people">People</a>
+  </nav>
+</header>
+
+<aside class="banner" aria-label="Privacy and limits">
+  <p><strong>Local only.</strong> Faces and names stay on this computer (folder data/people) and can be deleted on the People page. Nothing is sent to any other server.</p>
+  <p><strong>Not Face ID.</strong> This is classical 2D appearance matching (PCA and nearest neighbour). There is no liveness check, and presentation attacks such as a photo were not tested.</p>
+  <p class="note" id="banner-note">Loading…</p>
+</aside>
+
+<main>
+  <section id="view-live" hidden>
+    <h2>Live</h2>
+    <div class="stage">
+      <video id="live-video" autoplay playsinline muted></video>
+      <canvas id="live-overlay" class="overlay"></canvas>
+    </div>
+    <div class="controls">
+      <button id="live-toggle" type="button" class="primary">Start camera</button>
+    </div>
+    <p id="live-result" class="result info" aria-live="polite">Camera is off.</p>
+    <p id="live-detail" class="detail"></p>
+  </section>
+
+  <section id="view-enroll" hidden>
+    <h2>Enroll a person</h2>
+    <p>Only enroll yourself, or an adult who has agreed. Read this first:</p>
+    <p id="consent-text" class="consent"></p>
+    <label class="check"><input type="checkbox" id="consent-check"> I have read the text above and I agree.</label>
+    <label class="field">Display name <input type="text" id="enroll-name" maxlength="40" autocomplete="off"></label>
+    <div class="stage">
+      <video id="enroll-video" autoplay playsinline muted></video>
+    </div>
+    <progress id="enroll-progress" value="0" max="40"></progress>
+    <div class="controls">
+      <button id="enroll-start" type="button" class="primary">Start enrolment</button>
+      <button id="enroll-stop" type="button" hidden>Stop</button>
+    </div>
+    <p id="enroll-status" class="result info" aria-live="polite"></p>
+  </section>
+
+  <section id="view-people" hidden>
+    <h2>People</h2>
+    <p id="people-empty" class="detail" hidden>No one is enrolled yet.</p>
+    <ul id="people-list" class="people"></ul>
+    <p id="people-error" class="result bad" role="alert"></p>
+  </section>
+</main>
+</body>
+</html>

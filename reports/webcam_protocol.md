@@ -160,3 +160,56 @@ not measured), GUESS (a number picked without evidence).
   threshold, and the report states that s3 was used to set it.
 - Euclidean is not calibrated for deployment; the demo uses mahcosine only.
 - A properly calibrated threshold needs same-camera impostors (volunteer clause, P1), under a new amendment.
+
+## Amendment 5 (2026-12-10, v1.1 local web app; no multi-person evaluation has been run)
+
+- Scope: v1.1 adds a local web app (branch feature/local-app) that enrols and recognises several people on
+  one computer. This amendment records what changed compared with the v1.0 demo and what is NOT known. It
+  adds no accuracy result.
+- Names (this replaces the v1.0 statement that no names are stored): the app stores, only on this computer
+  under data/people/<id>/ (git-ignored), a display name, a consent record (consent text version
+  2026-12-09-v1 and a UTC time) and the enrolled face data as 64x64 grayscale pixel vectors, which are
+  biometric data. The id is random ("u" + 8 hex digits), never derived from the name. Delete removes the
+  whole folder of one person. The v1.0 demo and scripts/enroll.py are unchanged.
+- Consent (DESIGN): enrolment needs an explicit tick box, and the server refuses a person unless consent is
+  literally true for this consent text version. Until the supervisor has answered the question about Law
+  151/2020 (the README summary of the law comes from secondary sources and is not legal advice), only the
+  author's own face or adults who agreed are enrolled.
+- Gallery size (DESIGN): 40 crops per person, the size of the p01 gallery used to calibrate the threshold.
+  The app refuses more than 40. INFERENCE: with fewer crops the nearest-neighbour distance can only grow,
+  so the risk is more rejections, not more acceptances; with more crops it could shrink.
+- Decision rule (DESIGN, not tuned on any data): per frame the largest Haar box is used, as in the demo.
+  The distance to every enrolled person is computed with the same nn_scores (mahcosine, candidate A,
+  n_components=10, PCA fitted on ORL known-train only and fixed). Each person's distance is smoothed on its
+  own (median of the last 5 frames, cleared when no face is found). The person with the smallest smoothed
+  distance is accepted if that distance is <= 0.3176, otherwise the result is Unknown. With one person
+  this gives the same numbers as the demo (unit test on synthetic data). With several people it is
+  untested on real faces.
+- Threshold (unchanged from Amendment 4): 0.3176, one person, one webcam, impostors only from ORL. It is NOT
+  calibrated for several people. No accuracy, FAR or FRR is claimed for several people. A real evaluation
+  needs a new dated amendment with consenting adult volunteers, separate gallery, validation and test
+  sessions, and impostors from the same camera.
+- Differences from the demo that may move the distances (all UNMEASURED):
+  - frames reach the server as JPEG from the browser (canvas.toBlob, quality 0.8, a GUESS) and are decoded
+    with a colour decode followed by BGR2GRAY. The demo reads raw camera frames.
+  - the browser asks for 640x480 as an ideal value. The demo opens the camera at its default resolution,
+    which was not recorded. Haar minSize (80, 80) is in pixels, so the detection distance may differ.
+  - enrolment saves a crop about every 300 ms (GUESS) and does not control pose or lighting. The p01
+    gallery was one capture session.
+  - crops are cut from the frame with margin 0.10. The p01 crops were saved with margin 0.25 and re-cut to
+    0.10. INFERENCE: the same region unless a box touches the frame edge.
+- Detector: same Haar cascade and parameters as the demo (a test compares the constants with
+  scripts/webcam_demo.py), one shared cascade behind a lock. Enrolment accepts a frame only if exactly one
+  face is found.
+- Security design (DESIGN, 157 unit tests passed at commit 436c35e; not an audit and not a penetration
+  test): server bound to 127.0.0.1; Host allowlist (localhost, 127.0.0.1); writes with a different Origin are
+  refused; frames are raw image/jpeg bodies of at most 1,000,000 bytes whose JPEG header size (160 to 1920
+  pixels per side) is checked before decoding; strict Content-Security-Policy and related headers on every
+  response; the pages are a fixed whitelist and the script writes text with textContent only.
+- Manual test (author's own face only, one machine): the Live page showed the enrolled name with distance
+  0.037 (screenshot, not committed because it shows a face). Not recorded: browser and version, console
+  messages, enrolment duration, request latency, whether the camera light turned off on leaving the page.
+  The 0.037 comes from the same session and light as the enrolment, so it is not comparable with the s2/s3
+  distances of Amendment 4 and is not an accuracy.
+- Not done: any test with a second person, any presentation attack (photo or screen), other cameras or
+  lighting, and any measurement of the effect of JPEG compression.

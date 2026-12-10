@@ -1,0 +1,5 @@
+# Extra dependencies for the local web app (v1.1). Not needed for the experiments or the CLI demo.
+# Direct imports only, pinned to the versions installed and tested on 2026-12-09.
+-r requirements.txt
+fastapi==0.166.0
+uvicorn==0.56.0
