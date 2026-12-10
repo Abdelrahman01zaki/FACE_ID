@@ -30,7 +30,9 @@ STATIC_DIR = ROOT / "src" / "visionid" / "static"
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("--port", type=int, default=8000)
     args = parser.parse_args()
     cfg = load_deployment(DEPLOYMENT)

@@ -19,6 +19,7 @@ scikit-learn.
 | Open-set identification | Accept a face as a known person or reject it as "Unknown", using the distance to the nearest enrolled face and a threshold chosen on validation data | Lecture 8 |
 | K-Means | Unsupervised clustering of the faces, scored against the true identities | Lecture 9 |
 | Webcam verification | "Is this person p01?" on a live camera, with a frozen evaluation protocol | Lectures 1, 8 |
+| Local web app (v1.1) | Enrol, list, delete and recognise several people on one computer through a browser page (localhost only) | Extension, not evaluated with several people |
 
 Feature extraction (Lectures 3 to 5) is PCA computed with an SVD. The pipeline follows
 Lecture 1: data, preprocessing, feature extraction, classification, evaluation.
