@@ -14,3 +14,7 @@ models/
 !reports/figures/*.png
 .vscode/
 reports/figures/webcam_*
+
+# Security Lab: attack results and throwaway victim data (never tracked)
+.tmp_security_lab/
+reports/results/
