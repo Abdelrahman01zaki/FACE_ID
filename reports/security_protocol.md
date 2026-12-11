@@ -175,3 +175,42 @@ distance, and the accept/reject state may itself leak information about the scor
 threshold. The attack here is a simple random-perturbation hill-climb, not Adler's full adaptive
 algorithm, so a failed run would not prove resistance and a successful one would not be a general
 verdict. Other step sizes would need a separate, newly dated amendment frozen before its run.
+
+
+## Amendment 2a (clarifications to Amendment 2), dated 2026-12-11, written BEFORE any run of the updated script
+
+**A. Scope of "match iff accepted".** Amendment 2, section C, treats the server's
+`state == "match"` as equivalent to the baseline accept rule. In the application code
+`state == "match"` requires `accepted` AND a resolvable person name, so `accepted` is
+necessary but not by itself sufficient. The victim is enrolled before the application starts,
+so equivalence is expected here, but it is checked, not assumed: for every POST, including the
+initial one, the harness asserts that `state == "match"` if and only if the evaluator's raw
+`accepted` flag is true, and aborts the run on any disagreement.
+
+**B. Counting and the matched random baseline.** POSTs are numbered from 1 and the initial
+POST is number 1. The random baseline keeps the Amendment 1 design: one initial POST plus as
+many further POSTs as the corresponding hill-climb made in its loop, so both make the same
+total number of POSTs. It has no stop rule and is a budget-matched control, not an attacker.
+It succeeds if at least one of its POSTs has raw `accepted` true (evaluator-only ground
+truth, never used by attack logic); `first_match_index` is the 1-based number of the first
+such POST, or null. If the hill-climb's initial POST already matches, it makes no loop
+queries, is recorded as initial_match, and the baseline makes only its initial POST.
+`n_queries` keeps its Amendment 1 meaning: the number of loop queries, excluding the initial
+POST. Total POSTs per run are `n_queries + 1`; `first_match_index` counts POSTs, not loop
+queries.
+
+**C. Result files and the no-quantization comparison.** The updated script never writes to the Amendment 1 file names,
+never overwrites an existing result file, and refuses to start if a target file
+exists. The no-quantization re-run is compared with the backed-up Amendment 1 JSON
+by exact equality on the following fields, using the actual JSON paths: top-level
+`defense`, `seed`, `n_queries`, `final_distance`, `crossed_threshold`,
+`ncc_vs_subject0`; `baseline_random.n_queries`, `baseline_random.final_distance`,
+`baseline_random.ncc_vs_subject0`; and, for every entry of `queries` and of
+`baseline_queries` (compared position by position), `index`, `component`, `sigma`,
+`distance` and `accepted`. In these per-query entries `accepted` keeps its Amendment 1
+meaning (the probe improved on the best distance so far) and is not the server's accept
+flag; the server's raw decision is recorded separately as `raw_accepted`. The comparison
+excludes the per-query run-specific field `wall_time` and the output file names. Fields
+introduced after Amendment 1, including `raw_accepted` and run-level acceptance
+summaries, are outside the comparison as stated above. Any difference is reported and
+explained before the quantized run.
