@@ -1,9 +1,11 @@
+import math
+
 import cv2
 import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from visionid.app import create_app
+from visionid.app import create_app, quantize_distance, validate_quantize_step
 from visionid.features import PCA
 from visionid.frames import MAX_FRAME_BYTES
 from visionid.orl import CROP_MARGIN
@@ -176,3 +178,82 @@ def test_frame_endpoints_share_the_guards(pca, data_dir):
 def test_engine_margin_is_the_frozen_crop_margin(pca, data_dir):
     client = make_client(pca, data_dir, FakeDetector())
     assert client.app.state.engine.margin == CROP_MARGIN == 0.10
+
+
+# --- Security Lab Defence #2: quantized distance, HTTP layer only ---
+
+PROBE_SEED = 7
+
+
+def enrol_one(pca, data_dir) -> str:
+    client = make_client(pca, data_dir, FakeDetector())
+    pid = new_person(client)
+    for _ in range(2):
+        r = client.post(f"/api/people/{pid}/frames", content=jpeg_bytes(seed=5), headers=JPEG)
+        assert r.status_code == 200
+    return pid
+
+
+def live_body(pca, data_dir, threshold=0.3176, **extra):
+    """One /api/live query on a FRESH app (fresh smoothing), same probe frame every time."""
+    deployment = {"measure": "mahcosine", "n_components": 10, "threshold": threshold, **extra}
+    client = TestClient(create_app(pca, FakeDetector(), data_dir, deployment), base_url="http://localhost")
+    return client.post("/api/live", content=jpeg_bytes(seed=PROBE_SEED), headers=JPEG).json()
+
+
+@pytest.mark.parametrize("bad", [0, -0.05, float("nan"), float("inf"), float("-inf"), True, "0.05", 10**400])
+def test_validate_quantize_step_rejects_bad_values(bad):
+    with pytest.raises(ValueError):
+        validate_quantize_step(bad)
+
+
+def test_validate_quantize_step_accepts_none_and_positive_numbers():
+    assert validate_quantize_step(None) is None
+    assert validate_quantize_step(0.05) == 0.05
+    step = validate_quantize_step(1)
+    assert step == 1.0 and isinstance(step, float)
+
+
+def test_create_app_rejects_a_bad_quantize_step(pca, data_dir):
+    deployment = {"measure": "mahcosine", "n_components": 10, "threshold": 0.3176, "quantize_step": 0}
+    with pytest.raises(ValueError):
+        create_app(pca, FakeDetector(), data_dir, deployment)
+
+
+def test_quantize_distance_rounding_convention():
+    assert quantize_distance(None, 0.05) is None
+    assert quantize_distance(0.123, None) == 0.123
+    # exactly representable ties: half-up, not banker's rounding
+    assert quantize_distance(0.125, 0.25) == 0.25
+    assert quantize_distance(0.625, 0.25) == 0.75
+    for raw, exposed in ((0.3175, 0.30), (0.3176, 0.30), (0.3249, 0.30), (0.3251, 0.35)):
+        assert quantize_distance(raw, 0.05) == pytest.approx(exposed)
+
+
+def test_live_without_quantize_step_is_unchanged(pca, data_dir):
+    enrol_one(pca, data_dir)
+    plain = live_body(pca, data_dir)
+    explicit_none = live_body(pca, data_dir, quantize_step=None)
+    assert plain == explicit_none
+    assert plain["distance"] is not None
+
+
+def test_live_distance_is_quantized(pca, data_dir):
+    enrol_one(pca, data_dir)
+    raw = live_body(pca, data_dir)["distance"]
+    exposed = live_body(pca, data_dir, quantize_step=0.05)["distance"]
+    assert exposed == pytest.approx(quantize_distance(raw, 0.05))
+    assert abs(exposed - raw) <= 0.025 + 1e-12
+    assert exposed / 0.05 == pytest.approx(round(exposed / 0.05))
+
+
+def test_quantization_does_not_change_the_decision(pca, data_dir):
+    pid = enrol_one(pca, data_dir)
+    raw = live_body(pca, data_dir)["distance"]
+    for threshold, state in ((raw, "match"), (math.nextafter(raw, -math.inf), "unknown")):
+        plain = live_body(pca, data_dir, threshold=threshold)
+        quant = live_body(pca, data_dir, threshold=threshold, quantize_step=0.05)
+        assert plain["state"] == quant["state"] == state
+        assert quant["person_id"] == (pid if state == "match" else None)
+        for key in ("person_id", "name", "threshold", "n_people", "box"):
+            assert plain[key] == quant[key]

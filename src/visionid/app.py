@@ -9,6 +9,7 @@ Security design (DESIGN, checked by tests; not taken from an official source):
 The threshold comes from the ONE-person calibration and is NOT calibrated for several people.
 """
 
+import math
 import threading
 from pathlib import Path
 from typing import Any, Awaitable, Callable
@@ -79,6 +80,39 @@ async def read_frame_body(request: Request) -> bytes:
     return b"".join(chunks)
 
 
+def validate_quantize_step(value: object) -> float | None:
+    """Validate the optional `quantize_step` deployment key (Security Lab Defence #2).
+
+    Called once in create_app(), never per request. None/missing disables quantization, so the
+    v1.1 deployment is unaffected. Rejects 0, negatives, NaN/inf, bools and strings explicitly
+    instead of coercing them.
+    """
+    if value is None:
+        return None
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError("quantize_step must be a positive finite number")
+    try:
+        step = float(value)
+    except OverflowError:
+        raise ValueError("quantize_step must be a positive finite number") from None
+    if not math.isfinite(step) or step <= 0:
+        raise ValueError("quantize_step must be a positive finite number")
+    return step
+
+
+def quantize_distance(distance: float | None, step: float | None) -> float | None:
+    """Round the EXPOSED distance to the nearest multiple of `step`, ties rounded up (half-up).
+
+    The tie convention is explicit because Python's round() uses banker's rounding. Only the value
+    sent to the client changes; the accept/reject decision is taken on the raw distance by
+    MultiVerifier.step(). Distances here are >= 0 (Euclidean on unit rows for mahcosine).
+    Ties are decided on the stored binary float value, not on its decimal spelling.
+    """
+    if distance is None or step is None:
+        return distance
+    return math.floor(distance / step + 0.5) * step
+
+
 def create_app(
     pca: PCA,
     detector: Detector,
@@ -86,8 +120,12 @@ def create_app(
     deployment: dict[str, Any],
     static_dir: Path | None = None,
 ) -> FastAPI:
-    """`deployment` needs measure, n_components and threshold (see webcam_deployment.json)."""
+    """`deployment` needs measure, n_components and threshold (see webcam_deployment.json).
+
+    Optional `quantize_step` (Security Lab Defence #2) rounds only the distance sent to the client.
+    """
     root = Path(data_dir)
+    quantize_step = validate_quantize_step(deployment.get("quantize_step"))
     engine = MultiVerifier(
         pca,
         int(deployment["n_components"]),
@@ -240,6 +278,7 @@ def create_app(
             state = "match"
         else:
             state, pid, name = "unknown", None, None
+        distance = quantize_distance(result.best_smoothed, quantize_step)
         return {
             "state": state,
             "n_faces": result.n_faces,
@@ -249,7 +288,7 @@ def create_app(
             "n_people": result.n_people,
             "person_id": pid,
             "name": name,
-            "distance": result.best_smoothed,
+            "distance": distance,
             "threshold": engine.threshold,
         }
 
