@@ -43,6 +43,30 @@ and Galbally et al. (2009) against Eigenface-based verification systems.
    time. Save the final candidate image.
 8. Repeat for 5 independent seeds.
 
+## Frozen procedure addition (added before any query is run, dated 2026-12-11)
+
+- Server's candidate-A PCA is fitted on ORL subjects 11-39 (290 images) only, via
+  preprocess_images(..., equalize_hist=True), disjoint from both the attacker's basis
+  (subjects 1-10) and the victim (subject 0). This prevents victim or attacker data from
+  leaking into the server's own training basis, following the same disjointness
+  discipline as data.assert_disjoint().
+- The attacker's own PCA is fitted on ORL subjects 1-10 WITHOUT histogram equalization
+  (preprocess_images(..., equalize_hist=False)), modeling an attacker who has their own
+  face dataset but no knowledge of the server's internal preprocessing pipeline -- the
+  attacker never assumes the server equalizes images. This follows Adler (2003/2004),
+  whose attacker eigenfaces were built from a separate "break-in set", not the target's
+  own processing pipeline.
+- Known deviation: /api/live returns `result.best_smoothed` (median of the last 5 frames,
+  visionid.live.MedianSmoother), not a raw single-shot distance. The hill-climbing attack
+  therefore climbs a smoothed, noisier score than the simplest textbook formulation; this
+  may inflate the query count needed and is expected to make the attack weaker, not
+  stronger, than an attack against a raw per-frame score. MAX_QUERIES=5000 is evaluated
+  against this smoothed signal, not a theoretical raw-score budget.
+- The script calls the server's MultiVerifier.reset() before every independent run
+  (each hill-climb and each random-baseline call), so no run inherits smoothing state
+  from a previous seed or phase. Without this, the "5 independent seeds" requirement
+  above would not hold (caught in review, before any query was run).
+
 ## Metrics (frozen before the first run)
 
 - Primary: final distance, and queries needed to cross 0.3176 (or "did not cross").
@@ -73,26 +97,31 @@ and Galbally et al. (2009) against Eigenface-based verification systems.
 
 (Amendments are appended below this line as the attack is actually run.)
 
-## Frozen procedure addition (added before any query is run, dated 2026-12-11)
+## Amendment 1 (baseline, no defence) -- dated 2026-12-11, measured
 
-- Server's candidate-A PCA is fitted on ORL subjects 11-39 (290 images) only, via
-  preprocess_images(..., equalize_hist=True), disjoint from both the attacker's basis
-  (subjects 1-10) and the victim (subject 0). This prevents victim or attacker data from
-  leaking into the server's own training basis, following the same disjointness
-  discipline as data.assert_disjoint().
-- The attacker's own PCA is fitted on ORL subjects 1-10 WITHOUT histogram equalization
-  (preprocess_images(..., equalize_hist=False)), modeling an attacker who has their own
-  face dataset but no knowledge of the server's internal preprocessing pipeline -- the
-  attacker never assumes the server equalizes images. This follows Adler (2003/2004),
-  whose attacker eigenfaces were built from a separate "break-in set", not the target's
-  own processing pipeline.
-- Known deviation: /api/live returns `result.best_smoothed` (median of the last 5 frames,
-  visionid.live.MedianSmoother), not a raw single-shot distance. The hill-climbing attack
-  therefore climbs a smoothed, noisier score than the simplest textbook formulation; this
-  may inflate the query count needed and is expected to make the attack weaker, not
-  stronger, than an attack against a raw per-frame score. MAX_QUERIES=5000 is evaluated
-  against this smoothed signal, not a theoretical raw-score budget.
-- The script calls the server's MultiVerifier.reset() before every independent run
-  (each hill-climb and each random-baseline call), so no run inherits smoothing state
-  from a previous seed or phase. Without this, the "5 independent seeds" requirement
-  above would not hold (caught in review, before any query was run).
+Full run: MAX_QUERIES=5000 (the frozen cap), 5 independent seeds (0-4). Each hill-climb was
+immediately followed by a random-baseline run spending the same query budget. Wall clock for
+all 10 runs combined: 44.059s (measured, `time python scripts/attack_reconstruction.py`).
+
+- Hill-climb crossed the 0.3176 threshold in 5/5 seeds, after 356-685 queries
+  (mean 525.4), reaching final distances of 0.2995-0.3161
+  (mean 0.3087), all strictly below the threshold.
+- Random baseline, given the SAME query budget as its matched hill-climb run, crossed the
+  threshold in 0/5 seeds: final distances stayed at 1.1617-1.2128
+  (mean 1.1858) -- roughly 3.8x
+  further from the threshold than the matched hill-climb result, at the same query cost. This
+  is the measured evidence the protocol's baseline comparison was designed to produce: hill-
+  climbing adds real value over blind random search at this query budget.
+- Secondary, descriptive-only metric (never "face recovered"): normalized cross-correlation
+  against the nearest real ORL image of subject 0 was 0.2137-0.6371
+  for the hill-climb candidates (mean 0.4757) versus
+  0.5098-0.6453 for the random-baseline candidates
+  (mean 0.5920). These ranges overlap substantially, so unlike the distance
+  metric, NCC alone does not clearly separate the two conditions at this query budget -- no
+  claim is made from NCC about visual similarity to the victim.
+- Representative figure: reports/figures/14_reconstruction_baseline.png -- the hill-climb
+  candidate from seed 4 (final distance 0.3109), chosen as the seed
+  whose final distance is closest to the 5-seed median (0.3109). This selection is a
+  post-hoc reporting choice made now, not part of the frozen attack procedure, and the image was
+  regenerated by deterministically re-running seed 4's hill-climb (same RNG seed, same
+  disjoint PCA splits) since the committed script does not itself save candidate images.
