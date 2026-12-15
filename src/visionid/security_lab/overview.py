@@ -8,12 +8,12 @@ def security_lab_overview() -> dict[str, Any]:
     return {
         "research_purpose": "Study score-based reconstruction and response quantization for the classical VisionID pipeline.",
         "hill_climbing_attack": {
-            "status": "configured_in_code",
+            "status": "configured in code",
             "implementation": "protocol and synthetic attack harness are configured on the branch",
             "executed": False,
         },
         "quantization_defense": {
-            "status": "configured_in_code",
+            "status": "configured in code",
             "quantize_step": 0.05,
             "raw_decision_unchanged": True,
         },
@@ -24,7 +24,7 @@ def security_lab_overview() -> dict[str, Any]:
             "historical_results_verified": False,
         },
         "experiment": {
-            "status": "not_run_by_web_app",
+            "status": "experiment not run",
             "max_queries": 5000,
             "seeds": [0, 1, 2, 3, 4],
             "dataset": "ORL",

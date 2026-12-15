@@ -8,7 +8,6 @@ to enrol the throwaway victim, which the protocol's scope section permits).
 from __future__ import annotations
 
 import json
-import os
 import shutil
 import time
 from dataclasses import asdict, dataclass
@@ -29,7 +28,7 @@ RESULTS_DIR = ROOT / "reports" / "results"
 TMP_ROOT = ROOT / ".tmp_security_lab"
 
 N_COMPONENTS = 10
-MAX_QUERIES = int(os.environ.get("ATTACK_MAX_QUERIES", 5000))  # GUESS, frozen in the protocol; override via env for a quick smoke test
+MAX_QUERIES = 5000  # Frozen protocol budget; no environment override.
 STOP_THRESHOLD = 0.3176     # frozen deployment threshold
 SIGMA_FACTOR = 0.3          # GUESS: perturbation scale relative to each component's own std
 CANDIDATE_SIDE = 200        # px; within frames.MIN_SIDE..MAX_SIDE

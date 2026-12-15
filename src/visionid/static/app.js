@@ -400,9 +400,9 @@
     const cards = [
       ["Research purpose", data.research_purpose],
       ["Hill-Climbing attack", `${data.hill_climbing_attack.status}: ${data.hill_climbing_attack.implementation}`],
-      ["Score quantization", data.quantization_defense.status === "configured_in_code" ? `Configured in code; step ${data.quantization_defense.quantize_step}; raw decision unchanged` : "Not configured"],
+      ["Score quantization", data.quantization_defense.status === "configured in code" ? `Configured in code; step ${data.quantization_defense.quantize_step}; raw decision unchanged` : "Not configured"],
       ["Protocol", `${data.protocol.protocol_id} / ${data.protocol.protocol_revision}`],
-      ["Experiment status", data.experiment.status === "not_run_by_web_app" ? "Experiment not run" : data.experiment.status],
+      ["Experiment status", data.experiment.status === "experiment not run" ? "Experiment not run" : data.experiment.status],
       ["Query budget", String(data.experiment.max_queries)],
       ["Dataset", data.experiment.dataset],
       ["Subject split", data.experiment.subject_split],

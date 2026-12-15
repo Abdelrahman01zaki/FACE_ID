@@ -98,7 +98,9 @@ def test_security_lab_view_is_static_and_read_only():
     assert 'data-view="security-lab"' in html
     assert 'href="#security-lab"' in html
     assert 'security-lab/status' in js
-    assert "Not implemented" in js or "Loading status" in js
+    assert "Configured in code" in js
+    assert "Experiment not run" in js
+    assert "infrastructure_ready" not in js
 
 
 def test_script_stops_camera_tracks_and_checks_jpeg():

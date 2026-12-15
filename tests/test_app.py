@@ -48,6 +48,9 @@ def test_security_lab_status_is_read_only_and_safe(client):
     body = r.json()
     assert body["protocol"]["protocol_id"] == "visionid-security-lab"
     assert body["protocol"]["protocol_revision"] == "v1.2-amendment-2a"
+    assert body["hill_climbing_attack"]["status"] == "configured in code"
+    assert body["quantization_defense"]["status"] == "configured in code"
+    assert body["experiment"]["status"] == "experiment not run"
     assert body["experiment"]["max_queries"] == 5000
     assert body["experiment"]["subject_split"] == "Defined by the approved protocol; not displayed by this overview"
     assert body["artifacts"] == {
