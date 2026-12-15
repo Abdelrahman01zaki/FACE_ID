@@ -118,6 +118,17 @@ def test_threshold_analysis_view_is_read_only_and_uses_safe_rendering():
     assert "ROC / DET" in js
 
 
+def test_evaluation_status_rendering_fails_closed():
+    js = read("app.js")
+    assert 'const EVALUATION_STATUS_LABELS = new Map([' in js
+    assert '["available", "Available"]' in js
+    assert '["no_evaluation_record_loaded", "No evaluation record loaded"]' in js
+    assert 'if (typeof status !== "string")' in js
+    assert 'return EVALUATION_STATUS_LABELS.get(status) || "Unknown";' in js
+    assert '["Evaluation status", evaluationStatusLabel(data.status)]' in js
+    assert 'data.status === "no_evaluation_record_loaded" ? "No evaluation record loaded" : "Available"' not in js
+
+
 def test_script_stops_camera_tracks_and_checks_jpeg():
     js = read("app.js")
     assert js.lstrip().startswith('"use strict";')

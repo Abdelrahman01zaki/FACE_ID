@@ -463,6 +463,20 @@
     return formatter(value);
   }
 
+  const EVALUATION_STATUS_LABELS = new Map([
+    ["available", "Available"],
+    ["no_evaluation_record_loaded", "No evaluation record loaded"],
+    ["unavailable", "Unavailable"],
+    ["not_computed", "Not computed"],
+  ]);
+
+  function evaluationStatusLabel(status) {
+    if (typeof status !== "string") {
+      return "Unknown";
+    }
+    return EVALUATION_STATUS_LABELS.get(status) || "Unknown";
+  }
+
   function renderThresholdAnalysis(data) {
     const container = $("threshold-analysis-content");
     container.replaceChildren();
@@ -471,7 +485,7 @@
     const validation = data.validation;
     const test = data.test;
     const cards = [
-      ["Evaluation status", data.status === "no_evaluation_record_loaded" ? "No evaluation record loaded" : "Available"],
+      ["Evaluation status", evaluationStatusLabel(data.status)],
       ["Dataset", data.dataset.status === "available" ? data.dataset.label : "Unavailable (not recorded)"],
       ["Distance measure", analysisMetric(data.distance_measure, data.distance_measure.value)],
       ["Validation-selected threshold", analysisMetric(selectedThreshold, selectedThreshold.value, (value) => value.toFixed(4))],
