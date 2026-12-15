@@ -36,6 +36,7 @@ from visionid.people import (
     validate_display_name,
     validate_person_id,
 )
+from visionid.security_lab import LabConfig, security_lab_overview
 from visionid.webui import install_pages, install_security_headers
 
 APP_VERSION = "1.1.0-dev"
@@ -119,13 +120,17 @@ def create_app(
     data_dir: Path,
     deployment: dict[str, Any],
     static_dir: Path | None = None,
+    lab_config: LabConfig | None = None,
 ) -> FastAPI:
     """`deployment` needs measure, n_components and threshold (see webcam_deployment.json).
 
     Optional `quantize_step` (Security Lab Defence #2) rounds only the distance sent to the client.
+    When lab_config is explicitly supplied, it takes precedence over `quantize_step` in deployment;
+    otherwise the deployment key is preserved for compatibility and converted to LabConfig.
     """
     root = Path(data_dir)
-    quantize_step = validate_quantize_step(deployment.get("quantize_step"))
+    effective_lab_config = lab_config if lab_config is not None else LabConfig.from_deployment(deployment)
+    quantize_step = effective_lab_config.quantize_step()
     engine = MultiVerifier(
         pca,
         int(deployment["n_components"]),
@@ -175,6 +180,10 @@ def create_app(
             "enroll_target": ENROLL_TARGET,
             "n_people": n_people,
         }
+
+    @app.get("/api/security-lab/status")
+    def security_lab_status() -> dict[str, Any]:
+        return security_lab_overview()
 
     @app.get("/api/people")
     def get_people() -> dict[str, Any]:

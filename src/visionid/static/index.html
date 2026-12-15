@@ -14,6 +14,7 @@
     <a href="#live" data-view="live">Live</a>
     <a href="#enroll" data-view="enroll">Enroll</a>
     <a href="#people" data-view="people">People</a>
+    <a href="#security-lab" data-view="security-lab">Security Lab</a>
   </nav>
 </header>
 
@@ -52,6 +53,14 @@
       <button id="enroll-stop" type="button" hidden>Stop</button>
     </div>
     <p id="enroll-status" class="result info" aria-live="polite"></p>
+  </section>
+
+  <section id="view-security-lab" hidden>
+    <h2>Security Lab</h2>
+    <p class="detail">Read-only research overview. It does not run attacks or read protected experiment data.</p>
+    <div id="security-lab-content" class="lab-grid" aria-live="polite">
+      <p class="detail">Loading status…</p>
+    </div>
   </section>
 
   <section id="view-people" hidden>

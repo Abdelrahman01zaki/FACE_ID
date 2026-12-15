@@ -10,6 +10,7 @@ from visionid.features import PCA
 from visionid.frames import MAX_FRAME_BYTES
 from visionid.orl import CROP_MARGIN
 from visionid.people import CONSENT_VERSION, FEATURE_DIM, list_people, load_gallery
+from visionid.security_lab import LabConfig
 
 BOX = (200, 150, 120, 120)
 SMALL = (10, 10, 50, 50)
@@ -257,3 +258,35 @@ def test_quantization_does_not_change_the_decision(pca, data_dir):
         assert quant["person_id"] == (pid if state == "match" else None)
         for key in ("person_id", "name", "threshold", "n_people", "box"):
             assert plain[key] == quant[key]
+
+
+def test_explicit_lab_config_quantizes_response_only(pca, data_dir):
+    plain_deployment = {"measure": "mahcosine", "n_components": 10, "threshold": 0.3176}
+
+    plain = TestClient(
+        create_app(pca, FakeDetector(), data_dir, plain_deployment),
+        base_url="http://localhost",
+    )
+    pid = new_person(plain)
+    frame = jpeg_bytes(seed=5)
+    for _ in range(2):
+        assert plain.post(f"/api/people/{pid}/frames", content=frame, headers=JPEG).status_code == 200
+
+    quant = TestClient(
+        create_app(
+            pca,
+            FakeDetector(),
+            data_dir,
+            plain_deployment,
+            lab_config=LabConfig.quantized(0.05),
+        ),
+        base_url="http://localhost",
+    )
+
+    plain_body = plain.post("/api/live", content=frame, headers=JPEG).json()
+    quant_body = quant.post("/api/live", content=frame, headers=JPEG).json()
+
+    assert plain_body["state"] == quant_body["state"]
+    assert plain_body["person_id"] == quant_body["person_id"] == pid
+    assert plain_body["threshold"] == quant_body["threshold"] == 0.3176
+    assert quant_body["distance"] == pytest.approx(quantize_distance(plain_body["distance"], 0.05))

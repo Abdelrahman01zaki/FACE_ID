@@ -6,7 +6,7 @@
   const RETRY_PAUSE_MS = 250;
   const ERROR_PAUSE_MS = 1000;
   const JPEG_QUALITY = 0.8; // GUESS: not tuned; its effect on the distances is not measured
-  const VIEWS = ["live", "enroll", "people"];
+  const VIEWS = ["live", "enroll", "people", "security-lab"];
   const BOX_COLOURS = { match: "#2ecc71", unknown: "#ff5252", no_people: "#ffd54f" };
   const CAMERA_ERRORS = new Map([
     ["NotAllowedError", "The camera was refused. Allow it in the browser address bar and try again."],
@@ -391,6 +391,63 @@
     await loadPeople();
   }
 
+  // ---- security lab overview -------------------------------------------------------------
+
+  function renderSecurityLab(data) {
+    const container = $("security-lab-content");
+    container.replaceChildren();
+
+    const cards = [
+      ["Research purpose", data.research_purpose],
+      ["Hill-Climbing attack", `${data.hill_climbing_attack.status}: ${data.hill_climbing_attack.implementation}`],
+      ["Score quantization", data.quantization_defense.status === "configured_in_code" ? `Configured in code; step ${data.quantization_defense.quantize_step}; raw decision unchanged` : "Not configured"],
+      ["Protocol", `${data.protocol.protocol_id} / ${data.protocol.protocol_revision}`],
+      ["Experiment status", data.experiment.status === "not_run_by_web_app" ? "Experiment not run" : data.experiment.status],
+      ["Query budget", String(data.experiment.max_queries)],
+      ["Dataset", data.experiment.dataset],
+      ["Subject split", data.experiment.subject_split],
+      ["Artifact availability", data.artifacts.availability],
+      ["Artifact integrity", data.artifacts.integrity],
+      ["Historical evidence", data.protocol.historical_results_verified ? "Available" : "Not verified in this app"],
+    ];
+
+    for (const [label, value] of cards) {
+      const card = document.createElement("article");
+      card.className = "lab-card";
+      const title = document.createElement("h3");
+      title.textContent = label;
+      const text = document.createElement("p");
+      text.textContent = value;
+      card.append(title, text);
+      container.append(card);
+    }
+
+    for (const limitation of data.limitations) {
+      const item = document.createElement("p");
+      item.className = "detail";
+      item.textContent = limitation;
+      container.append(item);
+    }
+  }
+
+  async function loadSecurityLab() {
+    const container = $("security-lab-content");
+    container.replaceChildren();
+    const loading = document.createElement("p");
+    loading.className = "detail";
+    loading.textContent = "Loading status…";
+    container.append(loading);
+    try {
+      renderSecurityLab(await getJson("/api/security-lab/status"));
+    } catch (err) {
+      container.replaceChildren();
+      const error = document.createElement("p");
+      error.className = "result bad";
+      error.textContent = describeError(err);
+      container.append(error);
+    }
+  }
+
   // ---- navigation -------------------------------------------------------------------------
 
   function currentView() {
@@ -416,6 +473,8 @@
     }
     if (view === "people") {
       loadPeople();
+    } else if (view === "security-lab") {
+      loadSecurityLab();
     }
   }
 
