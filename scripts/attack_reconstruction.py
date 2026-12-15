@@ -8,7 +8,6 @@ to enrol the throwaway victim, which the protocol's scope section permits).
 from __future__ import annotations
 
 import json
-import shutil
 import time
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -22,6 +21,8 @@ from visionid.data import load_faces
 from visionid.features import PCA
 from visionid.people import add_crops, create_person
 from visionid.preprocessing import preprocess_images
+from visionid.security_lab.artifacts import write_artifact_no_overwrite
+from visionid.security_lab.schema import HistoricalBaselineResult
 
 ROOT = Path(__file__).resolve().parents[1]
 RESULTS_DIR = ROOT / "reports" / "results"
@@ -42,6 +43,29 @@ class WholeFrameDetector:
     def __call__(self, gray: np.ndarray) -> list[tuple[int, int, int, int]]:
         h, w = gray.shape[:2]
         return [(0, 0, w, h)]
+
+
+def prepare_temp_directory(tmp_root: Path) -> None:
+    """Refuse to reuse or modify an existing throwaway experiment directory."""
+    if tmp_root.exists():
+        raise FileExistsError(f"refusing existing temporary directory: {tmp_root}")
+    tmp_root.mkdir(parents=True, exist_ok=False)
+
+
+def preflight_result_targets(paths: list[Path]) -> None:
+    """Refuse existing result paths, including directories and dangling symlinks."""
+    existing = [path for path in paths if path.exists() or path.is_symlink()]
+    if existing:
+        raise FileExistsError(f"refusing existing result path: {existing[0]}")
+
+
+def publish_result_exclusive(path: Path, payload: dict) -> str:
+    """Validate and atomically publish one compatible result without overwriting."""
+    validated = HistoricalBaselineResult.model_validate(payload)
+    data = json.dumps(
+        validated.model_dump(mode="json"), indent=2, allow_nan=False
+    ).encode("utf-8")
+    return write_artifact_no_overwrite(path, data)
 
 
 @dataclass
@@ -127,7 +151,9 @@ def hill_climb(
         logs.append(QueryLog(i, c, step, d, accepted, elapsed))
         if accepted:
             z, best = z_try, d
-    return logs, z, best if best is not None else float("nan")
+    if best is None:
+        raise ValueError("hill-climb produced no valid distance; refusing an incomplete result")
+    return logs, z, best
 
 
 def random_baseline(
@@ -145,7 +171,9 @@ def random_baseline(
         logs.append(QueryLog(i, -1, 0.0, d, accepted, elapsed))
         if accepted:
             best_z, best = z_try, d
-    return logs, best_z, best if best is not None else float("nan")
+    if best is None:
+        raise ValueError("random baseline produced no valid distance; refusing an incomplete result")
+    return logs, best_z, best
 
 
 def ncc(a: np.ndarray, b: np.ndarray) -> float:
@@ -156,6 +184,12 @@ def ncc(a: np.ndarray, b: np.ndarray) -> float:
 
 
 def run_baseline_defense() -> None:
+    target_results = [RESULTS_DIR / f"attack_baseline_seed{seed}.json" for seed in SEEDS]
+    preflight_result_targets(target_results)
+
+    tmp_root = TMP_ROOT / "baseline"
+    prepare_temp_directory(tmp_root)
+
     images, y = load_faces()
     victim_images = subjects(images, y, range(0, 1))
     attacker_pca = build_attacker_pca(images, y)
@@ -163,10 +197,6 @@ def run_baseline_defense() -> None:
     z0 = attacker_pca.transform(mean_of_other_subjects(images, y)[None, :])[0]
     target = preprocess_images(victim_images[:1], equalize_hist=False)[0].reshape(64, 64)
 
-    tmp_root = TMP_ROOT / "baseline"
-    if tmp_root.exists():
-        shutil.rmtree(tmp_root)
-    tmp_root.mkdir(parents=True)
     client = build_server_client(victim_images, tmp_root)
 
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
@@ -197,9 +227,7 @@ def run_baseline_defense() -> None:
             "queries": [asdict(q) for q in climb_logs],
             "baseline_queries": [asdict(q) for q in base_logs],
         }
-        (RESULTS_DIR / f"attack_baseline_seed{seed}.json").write_text(
-            json.dumps(out, indent=2), encoding="utf-8", newline="\n"
-        )
+        publish_result_exclusive(RESULTS_DIR / f"attack_baseline_seed{seed}.json", out)
         print(f"seed={seed} queries={len(climb_logs)} final_distance={climb_d}")
 
 
