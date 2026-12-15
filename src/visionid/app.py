@@ -184,7 +184,7 @@ def create_app(
 
     @app.get("/api/security-lab/status")
     def security_lab_status() -> dict[str, Any]:
-        return security_lab_overview()
+        return security_lab_overview(effective_lab_config)
 
     @app.get("/api/verification-threshold-analysis")
     def verification_threshold_analysis() -> dict[str, Any]:

@@ -11,6 +11,7 @@ from visionid.people import (
     create_person,
     list_people,
 )
+from visionid.security_lab import LabConfig, security_lab_overview
 from visionid.threshold_analysis import verification_threshold_overview
 
 DEPLOY = {"measure": "mahcosine", "n_components": 10, "threshold": 0.3176}
@@ -49,23 +50,64 @@ def test_security_lab_status_is_read_only_and_safe(client):
     body = r.json()
     assert body["protocol"]["protocol_id"] == "visionid-security-lab"
     assert body["protocol"]["protocol_revision"] == "v1.2-amendment-2a"
-    assert body["hill_climbing_attack"]["status"] == "configured in code"
-    assert body["quantization_defense"]["status"] == "configured in code"
-    assert body["experiment"]["status"] == "experiment not run"
+    assert body["hill_climbing_attack"] == {"implementation_status": "present_in_source"}
+    assert body["quantization_defense"] == {
+        "implementation_status": "present_in_source",
+        "runtime_status": "disabled",
+        "raw_decision_unchanged": True,
+    }
+    assert "effective_step" not in body["quantization_defense"]
+    assert body["experiment"]["configuration_status"] == "declared_in_source"
+    assert body["experiment"]["execution_status"] == "not_tracked"
     assert body["experiment"]["max_queries"] == 5000
     assert body["experiment"]["subject_split"] == "Defined by the approved protocol; not displayed by this overview"
-    assert body["artifacts"] == {
-        "availability": "not_verified",
-        "integrity": "not_verified",
-        "baseline_exists": None,
-        "quantized_exists": None,
-    }
+    assert body["artifacts"] == {"availability": "not_checked", "integrity": "not_verified"}
+    assert body["historical_results"] == {"status": "not_verified"}
+    assert "executed" not in body["experiment"]
+    assert "status" not in body["experiment"]
     serialized = repr(body)
     for forbidden in ("data/", "models/", ".tmp_security_lab", "gallery", "embedding", "person_id", "name"):
         assert forbidden not in serialized
 
     post = client.post("/api/security-lab/status")
     assert post.status_code == 405
+
+
+def test_security_lab_status_reports_effective_quantization_config(pca, data_dir):
+    app = create_app(
+        pca,
+        lambda gray: [],
+        data_dir,
+        {**DEPLOY, "quantize_step": 0.1},
+        lab_config=LabConfig.quantized(0.05),
+    )
+    client = TestClient(app, base_url="http://localhost")
+
+    response = client.get("/api/security-lab/status")
+
+    assert response.status_code == 200
+    assert response.json()["quantization_defense"] == {
+        "implementation_status": "present_in_source",
+        "runtime_status": "enabled",
+        "raw_decision_unchanged": True,
+        "effective_step": 0.05,
+    }
+    assert app.state.engine.threshold == DEPLOY["threshold"]
+
+
+def test_security_lab_overview_does_not_inspect_filesystem(monkeypatch):
+    from pathlib import Path
+
+    def forbidden(*args, **kwargs):
+        pytest.fail("status overview must not inspect the filesystem")
+
+    for name in ("exists", "is_file", "read_text", "iterdir"):
+        monkeypatch.setattr(Path, name, forbidden)
+
+    body = security_lab_overview(LabConfig.disabled())
+
+    assert body["experiment"]["execution_status"] == "not_tracked"
+    assert body["artifacts"] == {"availability": "not_checked", "integrity": "not_verified"}
 
 
 def test_verification_threshold_analysis_is_read_only_and_honest(client, data_dir):
