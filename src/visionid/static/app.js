@@ -393,22 +393,42 @@
 
   // ---- security lab overview -------------------------------------------------------------
 
+  function sourceImplementationLabel(status) {
+    return status === "present_in_source" ? "Present in source" : "Unknown";
+  }
+
+  function quantizationRuntimeLabel(config) {
+    if (config.runtime_status === "disabled") {
+      return "Disabled at runtime";
+    }
+    if (config.runtime_status !== "enabled") {
+      return "Runtime status unknown";
+    }
+    if (typeof config.effective_step !== "number" || !Number.isFinite(config.effective_step)) {
+      return "Enabled; effective step unavailable";
+    }
+    return `Enabled; effective response step ${config.effective_step}`;
+  }
+
   function renderSecurityLab(data) {
     const container = $("security-lab-content");
     container.replaceChildren();
 
     const cards = [
       ["Research purpose", data.research_purpose],
-      ["Hill-Climbing attack", `${data.hill_climbing_attack.status}: ${data.hill_climbing_attack.implementation}`],
-      ["Score quantization", data.quantization_defense.status === "configured in code" ? `Configured in code; step ${data.quantization_defense.quantize_step}; raw decision unchanged` : "Not configured"],
+      ["Hill-Climbing implementation", sourceImplementationLabel(data.hill_climbing_attack.implementation_status)],
+      ["Quantization implementation", sourceImplementationLabel(data.quantization_defense.implementation_status)],
+      ["Quantization runtime", quantizationRuntimeLabel(data.quantization_defense)],
+      ["Raw recognition decision", data.quantization_defense.raw_decision_unchanged ? "Unchanged by response quantization" : "Status not available"],
       ["Protocol", `${data.protocol.protocol_id} / ${data.protocol.protocol_revision}`],
-      ["Experiment status", data.experiment.status === "experiment not run" ? "Experiment not run" : data.experiment.status],
+      ["Experiment configuration", data.experiment.configuration_status === "declared_in_source" ? "Declared in source" : "Unknown"],
+      ["Experiment execution", data.experiment.execution_status === "not_tracked" ? "Not tracked by this page" : "Unknown"],
       ["Query budget", String(data.experiment.max_queries)],
       ["Dataset", data.experiment.dataset],
       ["Subject split", data.experiment.subject_split],
-      ["Artifact availability", data.artifacts.availability],
-      ["Artifact integrity", data.artifacts.integrity],
-      ["Historical evidence", data.protocol.historical_results_verified ? "Available" : "Not verified in this app"],
+      ["Artifact availability", data.artifacts.availability === "not_checked" ? "Not checked by this page" : "Unknown"],
+      ["Artifact integrity", data.artifacts.integrity === "not_verified" ? "Not verified" : "Unknown"],
+      ["Historical results", data.historical_results.status === "not_verified" ? "Not verified" : "Unknown"],
     ];
 
     for (const [label, value] of cards) {

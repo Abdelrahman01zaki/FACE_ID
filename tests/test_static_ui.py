@@ -98,8 +98,12 @@ def test_security_lab_view_is_static_and_read_only():
     assert 'data-view="security-lab"' in html
     assert 'href="#security-lab"' in html
     assert 'security-lab/status' in js
-    assert "Configured in code" in js
-    assert "Experiment not run" in js
+    assert "Present in source" in js
+    assert "Disabled at runtime" in js
+    assert "Not tracked by this page" in js
+    assert "Not checked by this page" in js
+    assert "Not verified" in js
+    assert "Experiment not run" not in js
     assert "infrastructure_ready" not in js
 
 

@@ -20,6 +20,8 @@ scikit-learn.
 | K-Means | Unsupervised clustering of the faces, scored against the true identities | Lecture 9 |
 | Webcam verification | "Is this person p01?" on a live camera, with a frozen evaluation protocol | Lectures 1, 8 |
 | Local web app (v1.1) | Enrol, list, delete and recognise several people on one computer through a browser page (localhost only) | Extension, not evaluated with several people |
+| Security Lab | Read-only overview of source implementation and effective quantization configuration | Research status only; does not execute experiments or inspect artifacts |
+| Threshold Analysis | Read-only availability and provenance view for verification calibration | No evaluation metrics are shown without a validated record |
 
 Feature extraction (Lectures 3 to 5) is PCA computed with an SVD. The pipeline follows
 Lecture 1: data, preprocessing, feature extraction, classification, evaluation.
@@ -249,6 +251,14 @@ experiments) and fits the PCA on them. The PCA is fixed and never retrained on e
   margin 0.10, 64x64 grayscale with histogram equalisation, PCA, mahcosine distance to the nearest
   stored crop of each person, median of the last 5 frames per person, and the closest person is
   accepted if the distance is at most 0.3176.
+- Security Lab: a read-only status view. It distinguishes implementation present in source from
+  quantization enabled by the effective runtime configuration. Quantization is disabled by default;
+  the response step is shown only when enabled. The page does not execute experiments or inspect artifacts.
+  Execution is not tracked by this page; artifact availability is not checked and integrity is not verified.
+- Threshold Analysis: a read-only availability/provenance view. The active deployment threshold is
+  not represented as a validation-selected threshold. Without a validated calibration record, FAR/FRR,
+  sample counts, score distributions and ROC/DET remain unavailable. No measured attack or evaluation
+  results are presented by these status views.
 
 What is not known (see Amendment 5 in `reports/webcam_protocol.md`): the threshold comes from the
 one-person calibration, so no accuracy is claimed for several people. Frames reach the server as
