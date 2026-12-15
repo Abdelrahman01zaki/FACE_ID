@@ -42,6 +42,31 @@ def crops(n, seed=0):
     return np.random.default_rng(seed).random((n, FEATURE_DIM)).astype(np.float32)
 
 
+def test_security_lab_status_is_read_only_and_safe(client):
+    r = client.get("/api/security-lab/status")
+    assert r.status_code == 200
+    body = r.json()
+    assert body["protocol"]["protocol_id"] == "visionid-security-lab"
+    assert body["protocol"]["protocol_revision"] == "v1.2-amendment-2a"
+    assert body["hill_climbing_attack"]["status"] == "configured in code"
+    assert body["quantization_defense"]["status"] == "configured in code"
+    assert body["experiment"]["status"] == "experiment not run"
+    assert body["experiment"]["max_queries"] == 5000
+    assert body["experiment"]["subject_split"] == "Defined by the approved protocol; not displayed by this overview"
+    assert body["artifacts"] == {
+        "availability": "not_verified",
+        "integrity": "not_verified",
+        "baseline_exists": None,
+        "quantized_exists": None,
+    }
+    serialized = repr(body)
+    for forbidden in ("data/", "models/", ".tmp_security_lab", "gallery", "embedding", "person_id", "name"):
+        assert forbidden not in serialized
+
+    post = client.post("/api/security-lab/status")
+    assert post.status_code == 405
+
+
 def test_status_and_closed_docs(client):
     r = client.get("/api/status")
     assert r.status_code == 200

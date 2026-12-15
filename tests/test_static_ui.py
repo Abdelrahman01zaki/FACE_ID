@@ -67,18 +67,40 @@ def test_every_element_id_used_by_the_script_exists():
     used = set(re.findall(r'\$\("([^"]+)"\)', read("app.js")))
     assert used, "no ids found; the regex or the script changed"
     assert used <= html_ids, sorted(used - html_ids)
-    for view in ("live", "enroll", "people"):
+    for view in ("live", "enroll", "people", "security-lab"):
         assert f"view-{view}" in html_ids
 
 
 def test_views_and_navigation_agree():
     match = re.search(r"const VIEWS = \[([^\]]*)\]", read("app.js"))
     assert match
-    names = re.findall(r'"([a-z]+)"', match.group(1))
-    assert names == ["live", "enroll", "people"]
+    names = re.findall(r'"([a-z-]+)"', match.group(1))
+    assert names == ["live", "enroll", "people", "security-lab"]
     html = read("index.html")
-    assert re.findall(r'data-view="([a-z]+)"', html) == names
-    assert re.findall(r'href="#([a-z]+)"', html) == names
+    assert re.findall(r'data-view="([a-z-]+)"', html) == names
+    assert re.findall(r'href="#([a-z-]+)"', html) == names
+
+
+def test_navigation_sequence_includes_all_security_lab_transitions():
+    js = read("app.js")
+    html = read("index.html")
+    for view in ("live", "enroll", "people", "security-lab"):
+        assert f'data-view="{view}"' in html
+        assert f'href="#{view}"' in html
+    assert 'else if (view === "security-lab")' in js
+    assert 'if (view === "people")' in js
+
+
+def test_security_lab_view_is_static_and_read_only():
+    html = read("index.html")
+    js = read("app.js")
+    assert 'id="view-security-lab"' in html
+    assert 'data-view="security-lab"' in html
+    assert 'href="#security-lab"' in html
+    assert 'security-lab/status' in js
+    assert "Configured in code" in js
+    assert "Experiment not run" in js
+    assert "infrastructure_ready" not in js
 
 
 def test_script_stops_camera_tracks_and_checks_jpeg():

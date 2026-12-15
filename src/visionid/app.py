@@ -9,6 +9,7 @@ Security design (DESIGN, checked by tests; not taken from an official source):
 The threshold comes from the ONE-person calibration and is NOT calibrated for several people.
 """
 
+import math
 import threading
 from pathlib import Path
 from typing import Any, Awaitable, Callable
@@ -35,6 +36,7 @@ from visionid.people import (
     validate_display_name,
     validate_person_id,
 )
+from visionid.security_lab import LabConfig, security_lab_overview
 from visionid.webui import install_pages, install_security_headers
 
 APP_VERSION = "1.1.0-dev"
@@ -79,15 +81,56 @@ async def read_frame_body(request: Request) -> bytes:
     return b"".join(chunks)
 
 
+def validate_quantize_step(value: object) -> float | None:
+    """Validate the optional `quantize_step` deployment key (Security Lab Defence #2).
+
+    Called once in create_app(), never per request. None/missing disables quantization, so the
+    v1.1 deployment is unaffected. Rejects 0, negatives, NaN/inf, bools and strings explicitly
+    instead of coercing them.
+    """
+    if value is None:
+        return None
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError("quantize_step must be a positive finite number")
+    try:
+        step = float(value)
+    except OverflowError:
+        raise ValueError("quantize_step must be a positive finite number") from None
+    if not math.isfinite(step) or step <= 0:
+        raise ValueError("quantize_step must be a positive finite number")
+    return step
+
+
+def quantize_distance(distance: float | None, step: float | None) -> float | None:
+    """Round the EXPOSED distance to the nearest multiple of `step`, ties rounded up (half-up).
+
+    The tie convention is explicit because Python's round() uses banker's rounding. Only the value
+    sent to the client changes; the accept/reject decision is taken on the raw distance by
+    MultiVerifier.step(). Distances here are >= 0 (Euclidean on unit rows for mahcosine).
+    Ties are decided on the stored binary float value, not on its decimal spelling.
+    """
+    if distance is None or step is None:
+        return distance
+    return math.floor(distance / step + 0.5) * step
+
+
 def create_app(
     pca: PCA,
     detector: Detector,
     data_dir: Path,
     deployment: dict[str, Any],
     static_dir: Path | None = None,
+    lab_config: LabConfig | None = None,
 ) -> FastAPI:
-    """`deployment` needs measure, n_components and threshold (see webcam_deployment.json)."""
+    """`deployment` needs measure, n_components and threshold (see webcam_deployment.json).
+
+    Optional `quantize_step` (Security Lab Defence #2) rounds only the distance sent to the client.
+    When lab_config is explicitly supplied, it takes precedence over `quantize_step` in deployment;
+    otherwise the deployment key is preserved for compatibility and converted to LabConfig.
+    """
     root = Path(data_dir)
+    effective_lab_config = lab_config if lab_config is not None else LabConfig.from_deployment(deployment)
+    quantize_step = effective_lab_config.quantize_step()
     engine = MultiVerifier(
         pca,
         int(deployment["n_components"]),
@@ -137,6 +180,10 @@ def create_app(
             "enroll_target": ENROLL_TARGET,
             "n_people": n_people,
         }
+
+    @app.get("/api/security-lab/status")
+    def security_lab_status() -> dict[str, Any]:
+        return security_lab_overview()
 
     @app.get("/api/people")
     def get_people() -> dict[str, Any]:
@@ -240,6 +287,7 @@ def create_app(
             state = "match"
         else:
             state, pid, name = "unknown", None, None
+        distance = quantize_distance(result.best_smoothed, quantize_step)
         return {
             "state": state,
             "n_faces": result.n_faces,
@@ -249,7 +297,7 @@ def create_app(
             "n_people": result.n_people,
             "person_id": pid,
             "name": name,
-            "distance": result.best_smoothed,
+            "distance": distance,
             "threshold": engine.threshold,
         }
 
