@@ -67,7 +67,7 @@ def test_every_element_id_used_by_the_script_exists():
     used = set(re.findall(r'\$\("([^"]+)"\)', read("app.js")))
     assert used, "no ids found; the regex or the script changed"
     assert used <= html_ids, sorted(used - html_ids)
-    for view in ("live", "enroll", "people", "security-lab"):
+    for view in ("live", "enroll", "people", "security-lab", "threshold-analysis"):
         assert f"view-{view}" in html_ids
 
 
@@ -75,7 +75,7 @@ def test_views_and_navigation_agree():
     match = re.search(r"const VIEWS = \[([^\]]*)\]", read("app.js"))
     assert match
     names = re.findall(r'"([a-z-]+)"', match.group(1))
-    assert names == ["live", "enroll", "people", "security-lab"]
+    assert names == ["live", "enroll", "people", "security-lab", "threshold-analysis"]
     html = read("index.html")
     assert re.findall(r'data-view="([a-z-]+)"', html) == names
     assert re.findall(r'href="#([a-z-]+)"', html) == names
@@ -101,6 +101,21 @@ def test_security_lab_view_is_static_and_read_only():
     assert "Configured in code" in js
     assert "Experiment not run" in js
     assert "infrastructure_ready" not in js
+
+
+def test_threshold_analysis_view_is_read_only_and_uses_safe_rendering():
+    html = read("index.html")
+    js = read("app.js")
+    assert 'id="view-threshold-analysis"' in html
+    assert 'data-view="threshold-analysis"' in html
+    assert 'href="#threshold-analysis"' in html
+    assert 'id="threshold-analysis-content"' in html
+    assert 'verification-threshold-analysis' in js
+    assert 'textContent = value' in js
+    assert "No evaluation record loaded" in js
+    assert "Validation-selected threshold" in js
+    assert "Not computed (no test evaluation record loaded)" in js
+    assert "ROC / DET" in js
 
 
 def test_script_stops_camera_tracks_and_checks_jpeg():

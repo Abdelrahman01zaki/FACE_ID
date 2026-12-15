@@ -37,6 +37,7 @@ from visionid.people import (
     validate_person_id,
 )
 from visionid.security_lab import LabConfig, security_lab_overview
+from visionid.threshold_analysis import verification_threshold_overview
 from visionid.webui import install_pages, install_security_headers
 
 APP_VERSION = "1.1.0-dev"
@@ -184,6 +185,10 @@ def create_app(
     @app.get("/api/security-lab/status")
     def security_lab_status() -> dict[str, Any]:
         return security_lab_overview()
+
+    @app.get("/api/verification-threshold-analysis")
+    def verification_threshold_analysis() -> dict[str, Any]:
+        return verification_threshold_overview(engine.measure, engine.threshold)
 
     @app.get("/api/people")
     def get_people() -> dict[str, Any]:
