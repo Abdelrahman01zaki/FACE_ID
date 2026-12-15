@@ -11,6 +11,7 @@ from visionid.people import (
     create_person,
     list_people,
 )
+from visionid.threshold_analysis import verification_threshold_overview
 
 DEPLOY = {"measure": "mahcosine", "n_components": 10, "threshold": 0.3176}
 GOOD = {"display_name": "Ali Hassan", "consent": True, "consent_version": CONSENT_VERSION}
@@ -65,6 +66,82 @@ def test_security_lab_status_is_read_only_and_safe(client):
 
     post = client.post("/api/security-lab/status")
     assert post.status_code == 405
+
+
+def test_verification_threshold_analysis_is_read_only_and_honest(client, data_dir):
+    engine = client.app.state.engine
+    before = (engine.measure, engine.threshold, list_people(data_dir))
+
+    response = client.get("/api/verification-threshold-analysis")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "no_evaluation_record_loaded"
+    assert body["dataset"] == {"status": "unavailable", "label": None}
+    assert body["distance_measure"] == {"status": "available", "value": "mahcosine"}
+    assert body["selected_threshold"] == {
+        "status": "unavailable",
+        "value": None,
+        "source_split": "not recorded",
+        "selection_method": "not recorded",
+    }
+    assert body["active_deployment_threshold"] == {
+        "status": "available",
+        "value": 0.3176,
+        "source": "active deployment configuration",
+        "source_split": "not recorded",
+        "selection_method": "not recorded",
+        "provenance_status": "unavailable",
+    }
+    for key, split in (("validation", "validation"), ("test", "test")):
+        metrics = body[key]
+        assert metrics["split"] == split
+        assert metrics["status"] == "unavailable"
+        assert metrics["far"] is None and metrics["frr"] is None
+        assert metrics["genuine_count"] is None and metrics["impostor_count"] is None
+    assert body["test"]["calculation_status"] == "not_computed_by_this_read_only_endpoint"
+    assert body["score_distribution"] == {
+        "status": "unavailable",
+        "genuine": None,
+        "impostor": None,
+    }
+    assert body["roc_det"] == {"status": "not_computed", "roc": None, "det": None}
+    serialized = repr(body)
+    for private_field in ("person_id", "display_name", "embedding", "gallery_path"):
+        assert private_field not in serialized
+    assert client.post("/api/verification-threshold-analysis").status_code == 405
+    assert (engine.measure, engine.threshold, list_people(data_dir)) == before
+
+
+def test_threshold_analysis_does_not_select_or_evaluate_a_threshold(client, monkeypatch):
+    import visionid.openset as openset
+    import visionid.verify as verify
+
+    def forbidden(*args, **kwargs):
+        pytest.fail("read-only analysis endpoint must not calibrate or evaluate probes")
+
+    monkeypatch.setattr(openset, "choose_threshold", forbidden)
+    monkeypatch.setattr(verify, "select_config", forbidden)
+    monkeypatch.setattr(verify, "evaluate", forbidden)
+
+    response = client.get("/api/verification-threshold-analysis")
+
+    assert response.status_code == 200
+    assert response.json()["active_deployment_threshold"]["value"] == 0.3176
+
+
+def test_threshold_analysis_rejects_invalid_or_incomplete_deployment_settings():
+    invalid = [
+        (None, 0.2),
+        ("unknown", 0.2),
+        ("euclidean", None),
+        ("euclidean", True),
+        ("euclidean", float("nan")),
+        ("euclidean", float("inf")),
+    ]
+    for measure, threshold in invalid:
+        with pytest.raises(ValueError):
+            verification_threshold_overview(measure, threshold)
 
 
 def test_status_and_closed_docs(client):

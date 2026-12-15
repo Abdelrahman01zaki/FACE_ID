@@ -6,7 +6,7 @@
   const RETRY_PAUSE_MS = 250;
   const ERROR_PAUSE_MS = 1000;
   const JPEG_QUALITY = 0.8; // GUESS: not tuned; its effect on the distances is not measured
-  const VIEWS = ["live", "enroll", "people", "security-lab"];
+  const VIEWS = ["live", "enroll", "people", "security-lab", "threshold-analysis"];
   const BOX_COLOURS = { match: "#2ecc71", unknown: "#ff5252", no_people: "#ffd54f" };
   const CAMERA_ERRORS = new Map([
     ["NotAllowedError", "The camera was refused. Allow it in the browser address bar and try again."],
@@ -448,6 +448,96 @@
     }
   }
 
+  // ---- verification threshold analysis -----------------------------------------------------
+
+  function analysisMetric(record, value, formatter = String) {
+    if (!record || record.status !== "available" || value === null || value === undefined) {
+      return "Unavailable (no validated evaluation record loaded)";
+    }
+    if (typeof value === "number" && !Number.isFinite(value)) {
+      return "Unavailable (invalid metric value)";
+    }
+    if (typeof value !== "number" && (typeof value !== "string" || value.length === 0)) {
+      return "Unavailable (invalid metric value)";
+    }
+    return formatter(value);
+  }
+
+  const EVALUATION_STATUS_LABELS = new Map([
+    ["available", "Available"],
+    ["no_evaluation_record_loaded", "No evaluation record loaded"],
+    ["unavailable", "Unavailable"],
+    ["not_computed", "Not computed"],
+  ]);
+
+  function evaluationStatusLabel(status) {
+    if (typeof status !== "string") {
+      return "Unknown";
+    }
+    return EVALUATION_STATUS_LABELS.get(status) || "Unknown";
+  }
+
+  function renderThresholdAnalysis(data) {
+    const container = $("threshold-analysis-content");
+    container.replaceChildren();
+    const threshold = data.active_deployment_threshold;
+    const selectedThreshold = data.selected_threshold;
+    const validation = data.validation;
+    const test = data.test;
+    const cards = [
+      ["Evaluation status", evaluationStatusLabel(data.status)],
+      ["Dataset", data.dataset.status === "available" ? data.dataset.label : "Unavailable (not recorded)"],
+      ["Distance measure", analysisMetric(data.distance_measure, data.distance_measure.value)],
+      ["Validation-selected threshold", analysisMetric(selectedThreshold, selectedThreshold.value, (value) => value.toFixed(4))],
+      ["Active deployment threshold", analysisMetric(threshold, threshold.value, (value) => value.toFixed(4))],
+      ["Threshold source split", selectedThreshold.source_split],
+      ["Threshold selection method", selectedThreshold.selection_method],
+      ["Validation FAR / FRR", `${analysisMetric(validation, validation.far, (value) => value.toFixed(3))} / ${analysisMetric(validation, validation.frr, (value) => value.toFixed(3))}`],
+      ["Validation genuine / impostor counts", `${analysisMetric(validation, validation.genuine_count)} / ${analysisMetric(validation, validation.impostor_count)}`],
+      ["Test FAR / FRR", test.status === "available" ? `${analysisMetric(test, test.far, (value) => value.toFixed(3))} / ${analysisMetric(test, test.frr, (value) => value.toFixed(3))}` : "Not computed (no test evaluation record loaded)"],
+      ["Test genuine / impostor counts", test.status === "available" ? `${analysisMetric(test, test.genuine_count)} / ${analysisMetric(test, test.impostor_count)}` : "Not computed (no test evaluation record loaded)"],
+      ["Score distribution", data.score_distribution.status === "available" ? "Aggregate summaries available" : "Unavailable (no genuine/impostor summaries)"],
+      ["ROC / DET", data.roc_det.status === "available" ? "Aggregate curves available" : "Not computed (score records unavailable)"],
+    ];
+
+    for (const [label, value] of cards) {
+      const card = document.createElement("article");
+      card.className = "lab-card";
+      const title = document.createElement("h3");
+      title.textContent = label;
+      const text = document.createElement("p");
+      text.textContent = value;
+      card.append(title, text);
+      container.append(card);
+    }
+
+    for (const limitation of data.limitations) {
+      const item = document.createElement("p");
+      item.className = "detail";
+      item.textContent = limitation;
+      container.append(item);
+    }
+  }
+
+  async function loadThresholdAnalysis() {
+    const container = $("threshold-analysis-content");
+    container.replaceChildren();
+    const loading = document.createElement("p");
+    loading.className = "detail";
+    loading.textContent = "Loading threshold analysis…";
+    container.append(loading);
+    try {
+      renderThresholdAnalysis(await getJson("/api/verification-threshold-analysis"));
+    } catch (err) {
+      container.replaceChildren();
+      const error = document.createElement("p");
+      error.className = "result bad";
+      error.setAttribute("role", "alert");
+      error.textContent = describeError(err);
+      container.append(error);
+    }
+  }
+
   // ---- navigation -------------------------------------------------------------------------
 
   function currentView() {
@@ -475,6 +565,8 @@
       loadPeople();
     } else if (view === "security-lab") {
       loadSecurityLab();
+    } else if (view === "threshold-analysis") {
+      loadThresholdAnalysis();
     }
   }
 
