@@ -10,12 +10,12 @@ from __future__ import annotations
 import math
 import re
 from datetime import datetime, timezone
-from typing import Literal
+from typing import Final, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-SCHEMA_VERSION = "1.0"
-DATASET_ORL = "ORL"
+SCHEMA_VERSION: Final[Literal["1.0"]] = "1.0"
+DATASET_ORL: Final[Literal["ORL"]] = "ORL"
 SHA256_PATTERN = re.compile(r"^[0-9a-f]{64}$")
 GIT_COMMIT_PATTERN = re.compile(r"^[0-9a-f]{7,64}$")
 

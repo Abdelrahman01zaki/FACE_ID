@@ -22,20 +22,22 @@
 <aside class="banner" aria-label="Privacy and limits">
   <p><strong>Local only.</strong> Faces and names stay on this computer (folder data/people) and can be deleted on the People page. Nothing is sent to any other server.</p>
   <p><strong>Not Face ID.</strong> This is classical 2D appearance matching (PCA and nearest neighbour). There is no liveness check, and presentation attacks such as a photo were not tested.</p>
-  <p class="note" id="banner-note">Loading…</p>
+  <p class="note" id="banner-note" role="status" aria-live="polite" aria-atomic="true">Loading…</p>
+  <button id="status-retry" type="button" hidden>Retry connection</button>
 </aside>
 
 <main>
   <section id="view-live" hidden>
     <h2>Live</h2>
     <div class="stage">
-      <video id="live-video" autoplay playsinline muted></video>
-      <canvas id="live-overlay" class="overlay"></canvas>
+      <video id="live-video" autoplay playsinline muted aria-hidden="true"></video>
+      <canvas id="live-overlay" class="overlay" aria-hidden="true"></canvas>
     </div>
     <div class="controls">
       <button id="live-toggle" type="button" class="primary">Start camera</button>
     </div>
-    <p id="live-result" class="result info" aria-live="polite">Camera is off.</p>
+    <p id="live-result" class="result info" aria-live="off">Camera is off.</p>
+    <p id="live-announcement" class="visually-hidden" role="status" aria-live="polite" aria-atomic="true"></p>
     <p id="live-detail" class="detail"></p>
   </section>
 
@@ -43,39 +45,39 @@
     <h2>Enroll a person</h2>
     <p>Only enroll yourself, or an adult who has agreed. Read this first:</p>
     <p id="consent-text" class="consent"></p>
-    <label class="check"><input type="checkbox" id="consent-check"> I have read the text above and I agree.</label>
-    <label class="field">Display name <input type="text" id="enroll-name" maxlength="40" autocomplete="off"></label>
+    <label class="check"><input type="checkbox" id="consent-check" aria-describedby="consent-text" disabled> I have read the text above and I agree.</label>
+    <label class="field">Display name <input type="text" id="enroll-name" maxlength="40" autocomplete="off" disabled></label>
     <div class="stage">
-      <video id="enroll-video" autoplay playsinline muted></video>
+      <video id="enroll-video" autoplay playsinline muted aria-hidden="true"></video>
     </div>
-    <progress id="enroll-progress" value="0" max="40"></progress>
+    <progress id="enroll-progress" value="0" max="40" aria-label="Enrollment progress"></progress>
     <div class="controls">
-      <button id="enroll-start" type="button" class="primary">Start enrolment</button>
+      <button id="enroll-start" type="button" class="primary" disabled>Start enrolment</button>
       <button id="enroll-stop" type="button" hidden>Stop</button>
     </div>
-    <p id="enroll-status" class="result info" aria-live="polite"></p>
+    <p id="enroll-status" class="result info" aria-live="off"></p>
+    <p id="enroll-announcement" class="visually-hidden" role="status" aria-live="polite" aria-atomic="true"></p>
   </section>
 
   <section id="view-security-lab" hidden>
     <h2>Security Lab</h2>
     <p class="detail">Read-only research overview. It does not run attacks or read protected experiment data.</p>
-    <div id="security-lab-content" class="lab-grid" aria-live="polite">
-      <p class="detail">Loading status…</p>
-    </div>
+    <p id="security-lab-loading" class="detail" role="status" hidden>Loading status…</p>
+    <div id="security-lab-content" class="lab-grid" aria-busy="true"></div>
   </section>
 
   <section id="view-threshold-analysis" hidden aria-labelledby="threshold-analysis-title">
     <h2 id="threshold-analysis-title">Verification Threshold Analysis</h2>
     <p class="detail">Read-only overview. It does not select thresholds, score probes, or load evaluation artifacts.</p>
-    <div id="threshold-analysis-content" class="lab-grid" aria-live="polite">
-      <p class="detail">Loading threshold analysis…</p>
-    </div>
+    <p id="threshold-analysis-loading" class="detail" role="status" hidden>Loading threshold analysis…</p>
+    <div id="threshold-analysis-content" class="lab-grid" aria-busy="true"></div>
   </section>
 
   <section id="view-people" hidden>
-    <h2>People</h2>
-    <p id="people-empty" class="detail" hidden>No one is enrolled yet.</p>
-    <ul id="people-list" class="people"></ul>
+    <h2 tabindex="-1">People</h2>
+    <p id="people-loading" class="detail" role="status" hidden>Loading people…</p>
+    <p id="people-empty" class="detail" role="status" hidden>No one is enrolled yet.</p>
+    <ul id="people-list" class="people" aria-busy="true"></ul>
     <p id="people-error" class="result bad" role="alert"></p>
   </section>
 </main>

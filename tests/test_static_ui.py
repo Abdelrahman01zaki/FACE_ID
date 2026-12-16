@@ -1,14 +1,6 @@
 import re
 from pathlib import Path
 
-import numpy as np
-from fastapi.testclient import TestClient
-
-from visionid.app import create_app
-from visionid.features import PCA
-from visionid.people import FEATURE_DIM
-from visionid.webui import PAGES
-
 STATIC = Path(__file__).resolve().parents[1] / "src" / "visionid" / "static"
 FORBIDDEN = (
     "innerHTML",
@@ -30,7 +22,34 @@ def read(name: str) -> str:
     return (STATIC / name).read_text(encoding="utf-8")
 
 
+def _theme_variables(css: str, dark: bool) -> dict[str, str]:
+    if dark:
+        match = re.search(r"@media \(prefers-color-scheme: dark\)\s*\{\s*:root\s*\{([^}]*)\}", css)
+    else:
+        match = re.search(r":root\s*\{([^}]*)\}", css)
+    assert match
+    return dict(re.findall(r"--([\w-]+):\s*(#[0-9a-fA-F]{6})", match.group(1)))
+
+
+def _contrast_ratio(first: str, second: str) -> float:
+    def luminance(color: str) -> float:
+        channels = [int(color[index : index + 2], 16) / 255 for index in (1, 3, 5)]
+        linear = [value / 12.92 if value <= 0.04045 else ((value + 0.055) / 1.055) ** 2.4 for value in channels]
+        return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+
+    lighter, darker = sorted((luminance(first), luminance(second)), reverse=True)
+    return (lighter + 0.05) / (darker + 0.05)
+
+
 def test_real_pages_exist_and_are_served(tmp_path):
+    import numpy as np
+    from fastapi.testclient import TestClient
+
+    from visionid.app import create_app
+    from visionid.features import PCA
+    from visionid.people import FEATURE_DIM
+    from visionid.webui import PAGES
+
     rng = np.random.default_rng(0)
     pca = PCA().fit(rng.random((60, FEATURE_DIM)).astype(np.float32))
     deploy = {"measure": "mahcosine", "n_components": 10, "threshold": 0.3176}
@@ -138,3 +157,124 @@ def test_script_stops_camera_tracks_and_checks_jpeg():
     assert js.lstrip().startswith('"use strict";')
     for needed in ("track.stop()", '"image/jpeg"', "pagehide", "hashchange", "textContent"):
         assert needed in js, needed
+
+
+def test_status_failure_keeps_navigation_available_and_enrollment_gated():
+    html = read("index.html")
+    js = read("app.js")
+    assert 'id="banner-note" role="status" aria-live="polite"' in html
+    assert 'id="status-retry" type="button" hidden' in html
+    assert 'id="enroll-start" type="button" class="primary" disabled' in html
+    assert 'id="consent-check" aria-describedby="consent-text" disabled' in html
+    assert 'id="enroll-name" maxlength="40" autocomplete="off" disabled' in html
+
+    init = js.split("  function init() {", 1)[1].split("\n  }\n\n  init();", 1)[0]
+    assert init.index("bindEvents();") < init.index("show(currentView());")
+    assert init.index("show(currentView());") < init.index("refreshStatus();")
+    assert "if (listenersBound)" in js
+    assert "function enrollIdle()" in js and "if (!status)" in js
+    assert 'if (!status) {\n      setMessage("enroll-status", ENROLL_UNAVAILABLE_MESSAGE' in js
+
+
+def test_manual_status_retry_is_single_flight_and_get_only():
+    js = read("app.js")
+    retry = js.split("  function refreshStatus() {", 1)[1].split("\n  function init()", 1)[0]
+    assert "if (statusRequest)" in retry
+    assert 'getJson("/api/status", controller.signal)' in retry
+    assert "sendJson(" not in retry and "postJpeg(" not in retry
+    assert 'bannerNote.textContent =' in retry
+    assert '$("consent-text").textContent = status.consent_text' in retry
+    assert 'retryButton.hidden = true' in retry
+    assert 'retryButton.hidden = false' in retry
+    assert "retryButton.disabled" not in retry
+    assert 'nav a[aria-current="page"]' in retry
+    assert "bannerNote.focus()" not in retry
+    assert "Number.isInteger(data.enroll_target)" in js
+    assert "Number.isFinite(data.threshold)" in js
+
+
+def test_navigation_wraps_at_narrow_widths_without_changing_views():
+    css = read("style.css")
+    html = read("index.html")
+    assert re.search(r"nav\s*\{[^}]*flex-wrap:\s*wrap", css)
+    assert re.search(r"@media\s*\(max-width:\s*600px\)[\s\S]*?\.top\s*\{[^}]*flex-direction:\s*column", css)
+    assert re.search(r"@media\s*\(max-width:\s*600px\)[\s\S]*?nav\s*\{[^}]*width:\s*100%", css)
+    assert re.findall(r'data-view="([a-z-]+)"', html) == [
+        "live", "enroll", "people", "security-lab", "threshold-analysis"
+    ]
+
+
+def test_theme_text_and_control_contrast_tokens_meet_aa_targets():
+    css = read("style.css")
+    for dark in (False, True):
+        variables = _theme_variables(css, dark)
+        for foreground in ("fg", "muted", "ok", "bad", "warn"):
+            for background in ("bg", "card"):
+                assert _contrast_ratio(variables[foreground], variables[background]) >= 4.5, (dark, foreground, background)
+        assert _contrast_ratio(variables["accent-fg"], variables["accent"]) >= 4.5, dark
+        for background in ("bg", "card"):
+            assert _contrast_ratio(variables["line"], variables[background]) >= 3, (dark, background)
+            assert _contrast_ratio(variables["accent"], variables[background]) >= 3, (dark, background)
+
+
+def test_controls_and_async_content_have_accessible_names_and_statuses():
+    html = read("index.html")
+    js = read("app.js")
+    assert '<nav aria-label="Pages">' in html
+    assert 'id="enroll-name"' in html and '<label class="field">Display name' in html
+    assert 'id="consent-check" aria-describedby="consent-text"' in html
+    assert 'id="enroll-progress"' in html and 'aria-label="Enrollment progress"' in html
+    assert 'id="enroll-status" class="result info" aria-live="off"' in html
+    assert 'id="enroll-announcement" class="visually-hidden" role="status" aria-live="polite"' in html
+    assert 'id="live-result" class="result info" aria-live="off"' in html
+    assert 'id="live-announcement" class="visually-hidden" role="status" aria-live="polite"' in html
+    assert 'id="people-loading" class="detail" role="status"' in html
+    assert 'id="security-lab-loading" class="detail" role="status"' in html
+    assert 'id="threshold-analysis-loading" class="detail" role="status"' in html
+    assert 'id="people-error" class="result bad" role="alert"' in html
+    assert 'id="banner-note" role="status" aria-live="polite"' in html
+    assert 'error.setAttribute("role", "alert")' in js
+    assert 'button.setAttribute("aria-label", `Delete ${person.display_name}`)' in js
+    assert 'if (element.textContent !== text)' in js
+
+
+def test_removed_or_busy_controls_keep_keyboard_focus_logical():
+    js = read("app.js")
+    assert '$("live-toggle").setAttribute("aria-disabled", "true")' in js
+    assert 'if (startedFromButton) {\n      $("enroll-stop").focus();' in js
+    assert 'if (generation === enrollmentGeneration)' in js
+    assert 'if (restoreFocus) {\n          startButton.focus();' in js
+    assert 'focusTarget.focus();' in js
+    assert 'if (document.activeElement === retryButton)' in js
+    html = read("index.html")
+    assert 'h2[tabindex="-1"]:focus-visible' in read("style.css")
+    assert '<h2 tabindex="-1">People</h2>' in html
+    assert '|| $("view-people").querySelector("h2")' in js
+    assert 'const restoreNavigationFocus = focusedView && focusedView.id !== "view-" + view;' in js
+    assert 'nav a[aria-current="page"]' in js
+    assert 'const generation = ++enrollmentGeneration;' in js
+    assert 'if (generation === enrollmentGeneration)' in js
+    assert 'window.addEventListener("pagehide", handlePageHide)' in js
+    assert 'window.addEventListener("pageshow", handlePageShow)' in js
+
+
+def test_live_and_enrollment_progress_announcements_are_limited():
+    html = read("index.html")
+    js = read("app.js")
+    assert 'id="live-result" class="result info" aria-live="off"' in html
+    assert 'id="live-announcement" class="visually-hidden" role="status" aria-live="polite"' in html
+    assert "const LIVE_ANNOUNCEMENT_DELAY_MS = 800;" in js
+    assert "const LIVE_ANNOUNCEMENT_MIN_INTERVAL_MS = 2500;" in js
+    assert "const ENROLL_ANNOUNCEMENT_MIN_INTERVAL_MS = 2500;" in js
+    assert "lastAnnouncementAt" in js
+    assert "timerGeneration" in js
+    assert "const FRAME_INTERVAL_MS = 200;" in js
+    assert 'id="enroll-status" class="result info" aria-live="off"' in html
+    assert 'id="enroll-announcement" class="visually-hidden" role="status" aria-live="polite"' in html
+    assert 'bar.value = result.n_crops;' in js
+    assert "result.n_crops % ENROLL_ANNOUNCEMENT_INTERVAL === 0" in js
+    assert 'announceEnrollment("Enrollment started. Opening the camera.", true)' in js
+    assert 'announceEnrollment("Enrollment stopped.", true)' in js
+    assert "function cancelEnrollmentFeedback(forgetLast = false)" in js
+    assert "ENROLL_FEEDBACK_ANNOUNCEMENT_DELAY_MS" in js
+    assert 'cancelEnrollmentFeedback(true);' in js
